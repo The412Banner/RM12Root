@@ -117,6 +117,12 @@ None.
   `flash.locked=0`; FBE/userdata remains intact. This is a partial, property
   level spoof only, not a Strong Integrity solution.
 
+- ADRL+fastboot (`0x2A804..0x2A80A` + `0x6AA4`) boots normally
+  with `vbmeta.device_state=locked`, `verifiedbootstate=orange`,
+  `flash.locked=0`; no `init_user0_failed`. Useful partial-spoof plus stock
+  fastboot build, still not Strong Integrity.
+
+
 
 ## Rules
 
