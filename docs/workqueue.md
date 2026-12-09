@@ -161,7 +161,7 @@ None.
 - hawi source for the unlock commands is pushed as branch
   `feat/fastboot-unlock-commands` (commit `fb63c56`), not merged to `main`.
   Files: `FastbootCmds.c`, `DeviceInfoBlob.h`.
-- #127 root cause: V2514 used the V2562 engine (`6.12.58-android16-6-g09eda8c8505a-ab15950084-4k`). Kernel log shows `rb_erase / timerqueue_del` NULL deref and `kernel_panic`. Added a device gate so the V2562 profile resolves to `UNSUPPORTED` unless Build identity contains `V2562` (`07be199`). V2514 remains unsupported; no retry.## Rules
+- #127 root cause: V2514 used the V2562 engine (`6.12.58-android16-6-g09eda8c8505a-ab15950084-4k`). Kernel log shows `rb_erase / timerqueue_del` NULL deref and `kernel_panic`. Added a device gate so the V2562 profile resolves to `UNSUPPORTED` unless Build identity contains `V2562` (`07be199`). V2514 remains unsupported; no retry. #127 closed as not planned after the gate landed.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
