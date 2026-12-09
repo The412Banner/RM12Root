@@ -137,7 +137,19 @@ None.
   物理再ロックではない。
 - 現在の userdata は full hawi の bootstate で作成済み。boot.efi を別構成に
   変えると FBE が壊れるため、full hawi を維持する。
-- 詳細: `docs/op16-gbl-bootstate-fbe.md`## Rules
+- 詳細: `docs/op16-gbl-bootstate-fbe.md`
+### hawi Superfastboot: OEM unlock commands
+
+- BDS was rebuilt from `gbl_root_hawi/submodules/uefi` with:
+  `flashing get_unlock_ability` and `oem oem-unlock-toggle` registered.
+- Tested in hawi Superfastboot on the unlocked OP16:
+  - `fastboot flashing get_unlock_ability` -> `get_unlock_ability: 1`
+  - `fastboot oem oem-unlock-toggle` -> OKAY
+  - get_unlock_ability again -> 1 (FRP already enabled)
+- New qmcs test image: `FB2587D3200AC937BC9502E101D81335B7D3728D14D926D3530BA1F2B3AB70B5`.
+- Old qmcs and FRP backed up under `bds-test-backup/`:
+  qmcs `1EBF38EA...`, FRP `70E58739...`.
+- `flashing unlock` is not implemented yet; test requires a locked device.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
