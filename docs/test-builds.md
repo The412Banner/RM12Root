@@ -10,7 +10,7 @@ verified identical; never infer it from the model name or kernel string alone.
 
 | Issue | Device | Kernel | Run | APK SHA-256 | Version | State |
 |---|---|---|---|---|---|---|
-| #122 | OnePlus 12 (CPH2573) FinaSU prototype | `6.1.157-android14-11-o-g3d5d51510424` | release | `A91CBD883E28EF414BD12DE2985973CC76053718987AAD92BD5F197BD92E11E5` | 2.6.0-finasu-release / 20600 | untested on OP12; needs 3/3 clean boots |
+| #122 | OnePlus 12 (CPH2573) FinaSU prototype | `6.1.157-android14-11-o-g3d5d51510424` | release | `D68F383862A18240E0AE05F0FC5947348BD4A980700D058143D56A80657EBAD3` | 2.6.0-finasu-release / 20600 | untested on OP12; needs 3/3 clean boots |
 | #95 | Redmi Note 14 4G (tanzanite) | `6.12.30-android16-5-g6e872b4863d6-ab13847919-4k` | 47370055157 | `71C6A41FDE377BA11FFAA9755F7A9568E7FFC4D23C903C91C2DFD221841C2CD3` | 2.5.23-exp / 9030 | 3/3; released as stable 2.5.24 |
 | #97 | Redmi K80 (zorn) | `6.1.157-android14-11-g2de7246565ac-mi` | 47335053972 | `4613F72BACAD418BCE6B9A2325526CFB72C52A064BE95D0AABC6E195F50E1C46` | 2.5.22-exp / 9028 | 3/3; released as stable 2.5.23 |
 | #82 | iQOO Neo 10 (I2405) | `6.6.127-android15-8-g94150e51ff28-ab16242081-4k` | 47241997313 | `21A03091F94ED1BEF8BBBDF488A566B979A24F6BC2DAC359B2A115C16A8F910B` | 2.5.22-exp / 9026 | 0/1; `child report missing (n=0)`; code-side fix needed |
