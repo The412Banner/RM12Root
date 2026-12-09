@@ -124,7 +124,20 @@ None.
 
 
 
-## Rules
+
+### hawi full bootstate spoof: success
+
+- Full 22-byte boot.efi + **Skyward Recovery UI の手動 Format Data** で
+  Android が起動。`mke2fs` を shell から叩く方式は feature 不足で失敗した。
+- 起動後: `verifiedbootstate=green`, `flash.locked=1`,
+  `vbmeta.device_state=locked`。
+- Key Attestation 2.0.3: **Bootloader is locked**, certificate chain `T=TEE`,
+  manufacturer OnePlus。TEE/KeyMaster まで locked に見えている。
+- 物理 fastboot は `unlocked: yes` のまま。これは TEE attestation spoof で、
+  物理再ロックではない。
+- 現在の userdata は full hawi の bootstate で作成済み。boot.efi を別構成に
+  変えると FBE が壊れるため、full hawi を維持する。
+- 詳細: `docs/op16-gbl-bootstate-fbe.md`## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
