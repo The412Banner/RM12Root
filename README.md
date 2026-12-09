@@ -16,12 +16,12 @@
 >   - Find X9 Ultra
 
 <p align="center">
-  <a href="https://github.com/kpgc10kai/Shark-en/releases"><img src="docs/badges/release.svg" alt="Release"></a>
+  <a href="https://github.com/kpgc10kai/Shark-en/releases"><img src="docs/badges/release-2.6.0.svg" alt="Release"></a>
   <a href="LICENSE"><img src="docs/badges/license.svg" alt="License"></a>
   <img src="docs/badges/android.svg" alt="Android">
   <img src="docs/badges/kotlin.svg" alt="Kotlin">
   <img src="docs/badges/compose.svg" alt="Compose">
-  <img src="docs/badges/kernel.svg" alt="Kernel">
+  <img src="docs/badges/kernel-2.6.0.svg" alt="Kernel">
 </p>
 
 > **Unofficial English fork of [Yunnijian/Shark](https://github.com/Yunnijian/Shark).**
