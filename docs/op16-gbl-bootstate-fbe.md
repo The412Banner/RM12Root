@@ -99,3 +99,17 @@ build                     C.545fbdf-2d227cf-2d27968
 
 This is the Android property view. Physical bootloader state is not changed by
 this build; TEE/Strong attestation still needs a separate check.
+## TEE attestation verified
+
+Key Attestation 2.0.3 on the booted full-hawi system:
+
+```text
+Bootloader is locked
+Certificate chain: T=TEE
+manufacturer: OnePlus
+Google remote key provisioning
+```
+
+So the full bootstate patch reaches KeyMaster/TEE, not only Android
+properties. Physical fastboot still reports `unlocked: yes`; this is a TEE
+attestation spoof, not a physical re-lock.
