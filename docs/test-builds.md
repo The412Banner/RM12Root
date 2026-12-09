@@ -1,6 +1,6 @@
 # Active test builds
 
-Stable baseline: **2.5.26** (`b486884fb4d19acad505b152e8cf1a4cde9bc734314366b6652561d285be2b59`, versionCode 20526). The stable source also contains the Pad Go 2 (`g0d62917f9b14`) profile; it is not 3/3-verified and must not be treated as stable support.
+Stable baseline: **2.6.0** (`891f9d994a1d2462914dd68e7ae67a4a1caab46f1be885714582f8424bdb7c20`, versionCode 20600). The stable source also contains the Pad Go 2 (`g0d62917f9b14`) profile; it is not 3/3-verified and must not be treated as stable support.
 
 Experimental test builds are pre-release APK assets and Actions artifacts;
 stable support is published separately and is never represented by these

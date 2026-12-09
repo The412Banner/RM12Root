@@ -7,9 +7,9 @@ only a status report while an item below is executable.
 
 ## Current stable
 
-**2.5.27** — Redmi K80 stable-gate fix. APK SHA-256
-`56EC95AE4D930B61254DB26AC99C669253A32DFC282D90DA90F0612DD2373645`, versionCode 20527.
-Previously stable: 2.5.26 (vivo X300 Ultra V2562); 2.5.25 (profile identity); 2.5.24 (Redmi Note 14 4G); 2.5.23 (Redmi K80).
+**2.6.0** — OnePlus 16 (PYB110) .301 / CVE-2026-99491. APK SHA-256
+`891F9D994A1D2462914DD68E7AE67A4A1CAAB46F1BE885714582F8424BDB7C20`, versionCode 20600.
+Previously stable: 2.5.27 (Redmi K80 stable-gate fix); 2.5.26 (vivo X300 Ultra V2562); 2.5.25 (profile identity); 2.5.24 (Redmi Note 14 4G).
 
 OnePlus 12 6.1 profile: 3/3 clean boots on 9032; included in the stable
 supported table (no new version/tag required; the profile is already in 2.5.24).
@@ -19,6 +19,11 @@ supported table (no new version/tag required; the profile is already in 2.5.24).
 None.
 
 ## Post-merge gates
+
+- **#122 CVE61157 manager gate** — app-side fix: the 6.1.157 native runner
+  hardcodes `ksu`, so CVE61157-family builds now expose only KernelSU and
+  normalize a saved FinaSU selection to KernelSU. Build `assembleDebug`
+  passed; no device install or APK release yet.
 
 - **#108 vivo X300 Ultra all-manager support** — merged as `75295e3`. V2502 is
   not rebuilt: the build ships the tested `8614B7D4…` runner and CI pins that

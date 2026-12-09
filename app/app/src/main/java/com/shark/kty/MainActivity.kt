@@ -514,6 +514,13 @@ class MainActivity : ComponentActivity() {
         ) {
             exploit = ExploitKind.UNSUPPORTED
         }
+        // The CVE61157 family invokes its native runner with a hardcoded
+        // "ksu" argument.  Do not offer FinaSU/Next/etc. there until the
+        // native chain accepts a selectable manager; otherwise the app
+        // stages KernelSU while the UI claims another manager.
+        if (isCve61157Family() && manager != ManagerKind.KERNELSU) {
+            manager = ManagerKind.KERNELSU
+        }
         // The X300 Ultra chain loads the LKM extracted from the selected
         // manager, so every manager is selectable; only the X300 Pro chain
         // still pairs its bundled KernelSU-Next image exclusively.  A fresh
@@ -3050,6 +3057,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The CVE61157 native runners currently take a fixed "ksu" argument. */
+    private fun isCve61157Family(): Boolean = exploit.name.startsWith("CVE61157")
+
     /** The OPPO anti-root actions are meaningless on the Xiaomi-port kernels. */
     private fun isXiaomiPortKernel(): Boolean =
         kernelVersion == "6.12.69-android16-6-g586bfab1b9c5-abogki536749445-4k" ||
@@ -3082,12 +3092,15 @@ class MainActivity : ComponentActivity() {
                 ManagerKind.entries.filter { it != ManagerKind.DYNAMIC }
             // The X300 Pro chain still pairs its bundled Next image only.
             exploit == ExploitKind.CVE61258_X300PRO -> listOf(ManagerKind.NEXT)
+            // The 6.1.157 runner is hardcoded to KernelSU.
+            isCve61157Family() -> listOf(ManagerKind.KERNELSU)
             supportsUniversal() -> ManagerKind.entries
             else -> ManagerKind.entries.filter { it != ManagerKind.DYNAMIC }
         }
 
     private fun hotManagerChoices(): List<ManagerKind> =
-        ManagerKind.entries.filter { it != ManagerKind.DYNAMIC }
+        if (isCve61157Family()) listOf(ManagerKind.KERNELSU)
+        else ManagerKind.entries.filter { it != ManagerKind.DYNAMIC }
 
     companion object {
         private const val REQ_SHIZUKU = 1001
