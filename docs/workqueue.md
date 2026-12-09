@@ -106,6 +106,12 @@ None.
 - Failure captures: `gbl-failure-capture/20261209-204608`,
   `gbl-failure-capture/20261209-210153`. Test package:
   `op16-gbl301-fastboot-only`.
+- Individual bootstate edits: `0x23474` alone boots; `0x248E8`
+  alone and `0x24A10` alone both reproduce `init_user0_failed`. B/C force the
+  final bootstate to 0/locked, while A does not. This isolates the final
+  bootstate value/sink as the userdata-breaking change. FBE key derivation is
+  still the leading mechanism, without a direct key log.
+
 ## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
