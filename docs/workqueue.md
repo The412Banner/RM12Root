@@ -90,6 +90,22 @@ None.
 - **#45 Lenovo / #51 vivo X300 / #54 OPPO A6 5G / #56 / #62 / #63** — closed
   after failed or unsupported testing.
 
+## OP16 gbl-root-hawi (2026-12-09)
+
+- Full 22-byte loader patch and bootstate-only (0x23474/0x248E8/0x24A10) both
+  end in `init_user0_failed` (`misc`: `--prompt_and_wipe_data
+  --reason=init_user0_failed`).
+- Fastboot-only (0x6AA4 `CBZ -> B`) boots Android normally with
+  `verifiedbootstate=orange`, `flash.locked=0`, `vbmeta.device_state=unlocked`.
+- Therefore the bootstate group alone breaks userdata initialization; ADRL,
+  warning suppression and the fastboot branch are not required for that
+  failure. FBE key derivation is the leading mechanism but is not directly
+  logged yet.
+- Active test state: gbl_root_hawi uefisecapp/qmcs + fastboot-only boot.efi;
+  keymaster stock; BL unlocked.
+- Failure captures: `gbl-failure-capture/20261209-204608`,
+  `gbl-failure-capture/20261209-210153`. Test package:
+  `op16-gbl301-fastboot-only`.
 ## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
