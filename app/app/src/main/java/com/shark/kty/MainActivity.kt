@@ -499,10 +499,12 @@ class MainActivity : ComponentActivity() {
         manager = runCatching { ManagerKind.valueOf(savedManager ?: "") }.getOrDefault(ManagerKind.KERNELSU)
         kernelVersion = runCatching { android.system.Os.uname().release }.getOrDefault(getString(R.string.unknown))
         val mapped = PROFILE_BY_RELEASE[kernelVersion] ?: ExploitKind.UNSUPPORTED
-        exploit = when (mapped) {
+        val resolved = if (mapped == ExploitKind.V2562 && !isV2562Device())
+            ExploitKind.UNSUPPORTED else mapped
+        exploit = when (resolved) {
             ExploitKind.CVE66118_HYPEROS4 -> resolveHyperOs4Variant()
             ExploitKind.CVE66118 -> resolveOnePlus13Variant()
-            else -> mapped
+            else -> resolved
         }
         // K80 was promoted to stable in 2.5.23 and must not be gated by the
         // experimental-only build flag. Keep the remaining unverified profiles
@@ -3058,6 +3060,14 @@ class MainActivity : ComponentActivity() {
             else -> ExploitKind.CVE66118_HYPEROS4
         }
     }
+
+    /**
+     * The 6.12.58 V2562 engine is layout-specific to the vivo V2562.
+     * V2514 shares the same kernel release string but has a different timer /
+     * cred layout; using the V2562 engine there ends in a timerqueue panic.
+     */
+    private fun isV2562Device(): Boolean =
+        "${Build.MODEL} ${Build.DEVICE} ${Build.PRODUCT}".uppercase().contains("V2562")
 
     /** The CVE61157 native runners currently take a fixed "ksu" argument. */
     private fun isCve61157Family(): Boolean = exploit.name.startsWith("CVE61157")
