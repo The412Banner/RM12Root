@@ -149,7 +149,15 @@ None.
 - New qmcs test image: `FB2587D3200AC937BC9502E101D81335B7D3728D14D926D3530BA1F2B3AB70B5`.
 - Old qmcs and FRP backed up under `bds-test-backup/`:
   qmcs `1EBF38EA...`, FRP `70E58739...`.
-- `flashing unlock` is not implemented yet; test requires a locked device.## Rules
+- `flashing unlock` is not implemented yet; test requires a locked device.
+- `flashing unlock` handler added to hawi FastbootLib. It reads the
+  DeviceInfo blob through `QCOM_VERIFIEDBOOT_PROTOCOL.VBRwDeviceState`
+  (READ_CONFIG), checks the magic, and writes `is_unlocked=1` only when
+  currently locked. Tested on the unlocked OP16:
+  `fastboot flashing unlock` -> `FAILED (remote: 'Device already unlocked')`.
+- qmcs test image: `A03E8A8D9AD3C11B17F889EF6A731A152EFADCA2E7A283D369728204DD9E21F4`.
+  Android still boots with data intact; no format.
+- Real locked-BL unlock remains untested; TEE acceptance is still unknown.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
