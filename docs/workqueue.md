@@ -112,6 +112,12 @@ None.
   bootstate value/sink as the userdata-breaking change. FBE key derivation is
   still the leading mechanism, without a direct key log.
 
+- ADRL-only (`0x2A804..0x2A80A`) boots Android with
+  `ro.boot.vbmeta.device_state=locked` while `verifiedbootstate=orange` and
+  `flash.locked=0`; FBE/userdata remains intact. This is a partial, property
+  level spoof only, not a Strong Integrity solution.
+
+
 ## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
