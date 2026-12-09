@@ -165,7 +165,11 @@ None.
 - #123: both `kunzite` kernel strings map to the generic CVE66118 entry; the engine is not for the Redmi Note 15 5G. Added a build-identity block so `kunzite` resolves to `UNSUPPORTED` before profile selection (`8b5f572`). Issue left open; no kunzite support promised.
 - Locked-BL `flashing unlock` test plan:
   `docs/hawi-fastboot-unlock-testplan.md` (artifacts, stop conditions, no
-  `flashing lock`).## Rules
+  `flashing lock`).
+- FinaSU OP12 runner committed: `libk61157.so` SHA-256
+  `82C0C44010175608572981EB4CF9621D5BECBDD607D578FF40FC998F9A3AA2D3`,
+  built with `IC_PROFILE_OP12_61157` and `PYB110_MANAGER_PKG` support
+  (`4101eb6`).## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
