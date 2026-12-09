@@ -162,7 +162,10 @@ None.
   `feat/fastboot-unlock-commands` (commit `fb63c56`), not merged to `main`.
   Files: `FastbootCmds.c`, `DeviceInfoBlob.h`.
 - #127 root cause: V2514 used the V2562 engine (`6.12.58-android16-6-g09eda8c8505a-ab15950084-4k`). Kernel log shows `rb_erase / timerqueue_del` NULL deref and `kernel_panic`. Added a device gate so the V2562 profile resolves to `UNSUPPORTED` unless Build identity contains `V2562` (`07be199`). V2514 remains unsupported; no retry. #127 closed as not planned after the gate landed.
-- #123: both `kunzite` kernel strings map to the generic CVE66118 entry; the engine is not for the Redmi Note 15 5G. Added a build-identity block so `kunzite` resolves to `UNSUPPORTED` before profile selection (`8b5f572`). Issue left open; no kunzite support promised.## Rules
+- #123: both `kunzite` kernel strings map to the generic CVE66118 entry; the engine is not for the Redmi Note 15 5G. Added a build-identity block so `kunzite` resolves to `UNSUPPORTED` before profile selection (`8b5f572`). Issue left open; no kunzite support promised.
+- Locked-BL `flashing unlock` test plan:
+  `docs/hawi-fastboot-unlock-testplan.md` (artifacts, stop conditions, no
+  `flashing lock`).## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
