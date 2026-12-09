@@ -518,7 +518,9 @@ class MainActivity : ComponentActivity() {
         // "ksu" argument.  Do not offer FinaSU/Next/etc. there until the
         // native chain accepts a selectable manager; otherwise the app
         // stages KernelSU while the UI claims another manager.
-        if (isCve61157Family() && manager != ManagerKind.KERNELSU) {
+        if (isCve61157Family() &&
+            !(exploit == ExploitKind.CVE61157) &&
+            manager != ManagerKind.KERNELSU) {
             manager = ManagerKind.KERNELSU
         }
         // The X300 Ultra chain loads the LKM extracted from the selected
@@ -3092,14 +3094,22 @@ class MainActivity : ComponentActivity() {
                 ManagerKind.entries.filter { it != ManagerKind.DYNAMIC }
             // The X300 Pro chain still pairs its bundled Next image only.
             exploit == ExploitKind.CVE61258_X300PRO -> listOf(ManagerKind.NEXT)
-            // The 6.1.157 runner is hardcoded to KernelSU.
-            isCve61157Family() -> listOf(ManagerKind.KERNELSU)
+            // The 6.1.157 runner can stage KernelSU, and the base OP12
+            // variant can also stage FinaSU. Other 6.1.157 variants use
+            // their own native libraries, which still hardcode KernelSU.
+            isCve61157Family() ->
+                if (exploit == ExploitKind.CVE61157)
+                    listOf(ManagerKind.KERNELSU, ManagerKind.FINASU)
+                else listOf(ManagerKind.KERNELSU)
             supportsUniversal() -> ManagerKind.entries
             else -> ManagerKind.entries.filter { it != ManagerKind.DYNAMIC }
         }
 
     private fun hotManagerChoices(): List<ManagerKind> =
-        if (isCve61157Family()) listOf(ManagerKind.KERNELSU)
+        if (isCve61157Family())
+            if (exploit == ExploitKind.CVE61157)
+                listOf(ManagerKind.KERNELSU, ManagerKind.FINASU)
+            else listOf(ManagerKind.KERNELSU)
         else ManagerKind.entries.filter { it != ManagerKind.DYNAMIC }
 
     companion object {

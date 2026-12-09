@@ -20,10 +20,13 @@ None.
 
 ## Post-merge gates
 
-- **#122 CVE61157 manager gate** — app-side fix: the 6.1.157 native runner
-  hardcodes `ksu`, so CVE61157-family builds now expose only KernelSU and
-  normalize a saved FinaSU selection to KernelSU. Build `assembleDebug`
-  passed; no device install or APK release yet.
+- **#122 CVE61157 manager gate** — FinaSU prototype: the base CVE61157
+  (OnePlus 12) stage script now takes `PYB110_MANAGER_PKG`, so it can locate
+  `me.yuki.fina` and its `libksud.so`. KernelSU remains available; FinaSU is
+  offered only on the base CVE61157 profile. Other 6.1.157 profiles remain
+  KernelSU-only until their native libraries are rebuilt the same way.
+  `assembleDebug` passed. Not tested on an OP12, not released; 3/3 clean
+  boots are required before any support claim.
 
 - **#108 vivo X300 Ultra all-manager support** — merged as `75295e3`. V2502 is
   not rebuilt: the build ships the tested `8614B7D4…` runner and CI pins that
