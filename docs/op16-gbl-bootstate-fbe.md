@@ -87,3 +87,15 @@ different state can make the freshly-created FBE keys fail to unwrap again.
 
 ADB is unavailable immediately after the format because USB debugging was
 reset with userdata. Re-enable Developer options/USB debugging if needed.
+## Verified after successful boot
+
+```text
+ro.bootmode               normal
+ro.boot.verifiedbootstate green
+ro.boot.flash.locked      1
+ro.boot.vbmeta.device_state locked
+build                     C.545fbdf-2d227cf-2d27968
+```
+
+This is the Android property view. Physical bootloader state is not changed by
+this build; TEE/Strong attestation still needs a separate check.
