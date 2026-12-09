@@ -157,7 +157,10 @@ None.
   `fastboot flashing unlock` -> `FAILED (remote: 'Device already unlocked')`.
 - qmcs test image: `A03E8A8D9AD3C11B17F889EF6A731A152EFADCA2E7A283D369728204DD9E21F4`.
   Android still boots with data intact; no format.
-- Real locked-BL unlock remains untested; TEE acceptance is still unknown.## Rules
+- Real locked-BL unlock remains untested; TEE acceptance is still unknown.
+- hawi source for the unlock commands is pushed as branch
+  `feat/fastboot-unlock-commands` (commit `fb63c56`), not merged to `main`.
+  Files: `FastbootCmds.c`, `DeviceInfoBlob.h`.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
