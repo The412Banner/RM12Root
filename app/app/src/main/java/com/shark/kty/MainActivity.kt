@@ -499,8 +499,11 @@ class MainActivity : ComponentActivity() {
         manager = runCatching { ManagerKind.valueOf(savedManager ?: "") }.getOrDefault(ManagerKind.KERNELSU)
         kernelVersion = runCatching { android.system.Os.uname().release }.getOrDefault(getString(R.string.unknown))
         val mapped = PROFILE_BY_RELEASE[kernelVersion] ?: ExploitKind.UNSUPPORTED
-        val resolved = if (mapped == ExploitKind.V2562 && !isV2562Device())
-            ExploitKind.UNSUPPORTED else mapped
+        val resolved = if (isBlockedDevice())
+            ExploitKind.UNSUPPORTED
+        else if (mapped == ExploitKind.V2562 && !isV2562Device())
+            ExploitKind.UNSUPPORTED
+        else mapped
         exploit = when (resolved) {
             ExploitKind.CVE66118_HYPEROS4 -> resolveHyperOs4Variant()
             ExploitKind.CVE66118 -> resolveOnePlus13Variant()
@@ -3068,6 +3071,15 @@ class MainActivity : ComponentActivity() {
      */
     private fun isV2562Device(): Boolean =
         "${Build.MODEL} ${Build.DEVICE} ${Build.PRODUCT}".uppercase().contains("V2562")
+
+    /**
+     * Devices explicitly known to be unsafe with every mapped profile.
+     * `kunzite` (Redmi Note 15 5G) shares a 6.6.118 release string with the
+     * CVE66118 family but is not a supported target; selecting that engine
+     * caused lag/reboots in #123.
+     */
+    private fun isBlockedDevice(): Boolean =
+        "${Build.MODEL} ${Build.DEVICE} ${Build.PRODUCT}".uppercase().contains("KUNZITE")
 
     /** The CVE61157 native runners currently take a fixed "ksu" argument. */
     private fun isCve61157Family(): Boolean = exploit.name.startsWith("CVE61157")
