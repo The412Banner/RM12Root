@@ -101,8 +101,10 @@ None.
   warning suppression and the fastboot branch are not required for that
   failure. FBE key derivation is the leading mechanism but is not directly
   logged yet.
-- Active test state: gbl_root_hawi uefisecapp/qmcs + fastboot-only boot.efi;
-  keymaster stock; BL unlocked.
+- Active state: full hawi `uefisecapp/qmcs/persist` with the 22-byte
+  `boot.efi`; Android boots `green/locked` and Key Attestation reports
+  `T=TEE`. Physical fastboot is still `unlocked: yes`; BL was not re-locked.
+  Keymaster is stock; userdata was recreated under this bootstate.
 - Failure captures: `gbl-failure-capture/20261209-204608`,
   `gbl-failure-capture/20261209-210153`. Test package:
   `op16-gbl301-fastboot-only`.
@@ -146,10 +148,9 @@ None.
   - `fastboot flashing get_unlock_ability` -> `get_unlock_ability: 1`
   - `fastboot oem oem-unlock-toggle` -> OKAY
   - get_unlock_ability again -> 1 (FRP already enabled)
-- New qmcs test image: `FB2587D3200AC937BC9502E101D81335B7D3728D14D926D3530BA1F2B3AB70B5`.
-- Old qmcs and FRP backed up under `bds-test-backup/`:
+- qmcs images: unlock-test `A03E8A8D...`; first command test
+  `FB2587D3...`. Old qmcs and FRP backed up under `bds-test-backup/`:
   qmcs `1EBF38EA...`, FRP `70E58739...`.
-- `flashing unlock` is not implemented yet; test requires a locked device.
 - `flashing unlock` handler added to hawi FastbootLib. It reads the
   DeviceInfo blob through `QCOM_VERIFIEDBOOT_PROTOCOL.VBRwDeviceState`
   (READ_CONFIG), checks the magic, and writes `is_unlocked=1` only when
