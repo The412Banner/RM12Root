@@ -251,7 +251,10 @@ None.
   offline and waiting for boot/ADB. BL lock not executed.- oplusreserve1 backups differ: 20261120 SHA 8442DB4A..., 20261207 unit2
   24A7E0EF..., 112,893 differing bytes around 4.35 MB / 5.43 MB. Candidate
   DeepTest/unlock record region; need provenance (which dump was approved).
-  No device write performed.## Rules
+  No device write performed.- OTA unaffected-partition baselines (stock .301):
+  uefi 3C5A5E3C..., android_esp B925EB10..., uefisecapp C751F54A...,
+  keymaster ACFBE07B... . Current device hashes still need temp root;
+  persist/frp/misc/oplusreserve1 are stateful and not hash-comparable.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
