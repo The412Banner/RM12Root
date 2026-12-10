@@ -177,7 +177,13 @@ None.
   READ_CONFIG clears is_unlocked/is_unlock_critical; WRITE_CONFIG and
   WRITE_RPMB_BOOT_INFO are swallowed. This is the same read-only overlay +
   write-swallow design as gbl-chainload mode1, and is preferred over the
-  unsafe branch patch at stock ABL `0x1EE90`.## Rules
+  unsafe branch patch at stock ABL `0x1EE90`.
+- Mode-1 hook implemented in `VbFakeLock.c`: BDS installs it after
+  `SfbInitializeText()` and before the default `boot.efi` / fastboot.
+  READ_CONFIG clears is_unlocked/is_unlock_critical; WRITE_CONFIG returns
+  success without writing. Test qmcs:
+  `qmcs-bds-mode1.img` SHA-256
+  `0849C4031EC5031C1D355F4E86820E052CB45F07AA65A16A84D34051A0DD3AD7`.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
