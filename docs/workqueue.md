@@ -258,7 +258,9 @@ None.
   the non-OTA qmcs/persist baselines.- gbl_root_hawi BLTools integration confirmed: `BLTools.inf` is in
   `AndroidToolsPkg.dsc`, `SuperFbText.c` has the "BL Tools" menu entry, and
   `bl_flasher.sh` installs `tools/BLTools.efi`. The write path is real; the
-  remaining uncertainties are locked BDS execution and TEE write acceptance.## Rules
+  remaining uncertainties are locked BDS execution and TEE write acceptance.- hawi unlocked test: 2号機 (SM8975, slot b) boots BDS; Android Tools >
+  BL Tools reads `Unlock:on Crit:on`. No write performed. Next gate is the
+  physically relocked run, then `Unlock Device` write.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
