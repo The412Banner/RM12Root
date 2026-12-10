@@ -170,7 +170,14 @@ None.
 - FinaSU OP12 runner committed: `libk61157.so` SHA-256
   `82C0C44010175608572981EB4CF9621D5BECBDD607D578FF40FC998F9A3AA2D3`,
   built with `IC_PROFILE_OP12_61157` and `PYB110_MANAGER_PKG` support
-  (`4101eb6`).## Rules
+  (`4101eb6`).
+- hawi mode1 port target: install the QCOM_VERIFIEDBOOT_PROTOCOL hook in
+  `QcomModulePkg/Application/LinuxLoader/LinuxLoader.c` before
+  `FastbootInitialize()` and before the default `boot.efi` `LoadImage`.
+  READ_CONFIG clears is_unlocked/is_unlock_critical; WRITE_CONFIG and
+  WRITE_RPMB_BOOT_INFO are swallowed. This is the same read-only overlay +
+  write-swallow design as gbl-chainload mode1, and is preferred over the
+  unsafe branch patch at stock ABL `0x1EE90`.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
