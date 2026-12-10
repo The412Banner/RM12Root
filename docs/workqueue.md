@@ -238,7 +238,11 @@ None.
   external UefiSecApp verification remains unproven.
 - qc-hawi XDA-equivalent unlock design:
   `docs/op16-qc-hawi-unlock-flow.md` (UefiSecApp + qmcs + Superfastboot +
-  keymaster RPMB patch; six gates, recovery/stop conditions).## Rules
+  keymaster RPMB patch; six gates, recovery/stop conditions).
+- OP16 mode2-inspired unlock design:
+  `docs/op16-mode2-inspired-unlock-design.md`. Cached stock ABL on qmcs for
+  stock UnlockMenu; keymaster TA patch for actual RPMB unlock; no command
+  continuity across fastboot servers.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
