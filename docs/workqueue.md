@@ -191,7 +191,12 @@ None.
   module and per-build symbol tables. Not merged; needs maintainer review.
   App diff: V2562 label -> CVE-2026-99491 and one new kernel map
   `6.12.58-android16-6-ga0924fec0959-ab16880834-4k`; it does not remove
-  the V2562/kunzite gates. CI checks pass.## Rules
+  the V2562/kunzite gates. CI checks pass.
+- #134 Redmi Note 14 Pro 5G (`note14pro`, supported profile): stage script
+  creation fails before plant with `errno=13` (`create ksu_stage.sh failed`).
+  Needs app versionCode, full clean-boot log and manager state; `needs-info`.
+- #123 kunzite HyperOS 4: refused; new device support remains closed, no
+  kunzite profile planned.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
