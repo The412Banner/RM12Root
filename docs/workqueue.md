@@ -213,7 +213,19 @@ None.
   research problem.
 - Prerequisites if it is ever attempted: full critical-partition raw backups,
   stock restore images, EDL/firehose access, data-wipe acceptance, and a spare
-  device. Do not lock the current test unit without them.## Rules
+  device. Do not lock the current test unit without them.
+### mode1 test result (2026-12-10)
+
+- qmcs `4ED0A2F2...` with `VbFakeLock` installed. Android booted normally,
+  `/data` intact, `verifiedbootstate=green`, `flash.locked=1`,
+  `vbmeta.device_state=locked`.
+- In stock FastBoot Mode: `getvar unlocked -> no`,
+  `get_unlock_ability -> 1`; `fastboot flashing unlock` produced the real
+  "By unlocking the bootloader..." warning screen with
+  `DO NOT UNLOCK THE BOOTLOADER` selected.
+- Cancelled with Power; no DeviceInfo write observed, data remained. The
+  physical BL was not re-locked; mode1 is a read overlay + write swallow.
+- Not tested: confirming UNLOCK (write swallow) and any wipe/RPMB side effect.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
