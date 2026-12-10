@@ -188,7 +188,10 @@ None.
 - PR #133 `feat(v2562): root the X300 Ultra on 17.1.7.6 with every manager`
   (neyako): checks `assemble-debug`, `rust-runners`, `apk-lib` all SUCCESS;
   mergeable. Adds the 17.1.7.6 V2562 profile, CVE-2026-99491 plant, FinaSU
-  module and per-build symbol tables. Not merged; needs maintainer review.## Rules
+  module and per-build symbol tables. Not merged; needs maintainer review.
+  App diff: V2562 label -> CVE-2026-99491 and one new kernel map
+  `6.12.58-android16-6-ga0924fec0959-ab16880834-4k`; it does not remove
+  the V2562/kunzite gates. CI checks pass.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
