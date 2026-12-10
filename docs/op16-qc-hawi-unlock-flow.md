@@ -57,22 +57,43 @@ effect          rpmb[0xD]=1, rpmb[0xE]=1
 
 ## Flow
 
+### Phase 1: device setup (root shell, before reboot)
+
 ```text
 1. temp root on the locked unit
 2. back up keymaster_a (full 10 MB), qmcs, uefisecapp_a
 3. compose qmcs with BootMenu/MemPatchDrv and keymaster payloads
 4. write qmcs, then patched uefisecapp (never the reverse)
 5. reboot
-6. verify patched UefiSecApp loads while locked
-7. Superfastboot:
-     fastboot oem oem-unlock-toggle
+6. wait for BootMenu / Superfastboot to appear
+```
+
+At this point the device is **already inside Superfastboot**. Nothing below is
+a boot-chain stage.
+
+### Phase 2: host commands while the device is in Superfastboot
+
+```text
+[PC] fastboot oem oem-unlock-toggle
      fastboot flashing get_unlock_ability
      fastboot flashing unlock
      fastboot flash keymaster_a keymaster-301-permanent-critical.img
-8. reboot
-9. Keymaster TA writes RPMB; verify fastboot getvar unlocked
-10. if Android data fails, format data only after accepting the loss
 ```
+
+`oem-unlock-toggle` runs **inside Superfastboot** and only sets the FRP
+OEM-unlock-allowed bit. It does not unlock by itself.
+
+`flashing unlock` is the DeviceInfo-side unlock. The actual RPMB unlock is the
+`flash keymaster_a` step.
+
+### Phase 3: reboot and verify
+
+```text
+7. reboot
+8. Keymaster TA writes RPMB; verify fastboot getvar unlocked
+9. if Android data fails, format data only after accepting the loss
+```
+
 
 ## Gates
 
