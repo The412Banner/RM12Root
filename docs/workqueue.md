@@ -184,7 +184,7 @@ None.
   READ_CONFIG clears is_unlocked/is_unlock_critical; WRITE_CONFIG returns
   success without writing. Test qmcs:
   `qmcs-bds-mode1.img` SHA-256
-  `0849C4031EC5031C1D355F4E86820E052CB45F07AA65A16A84D34051A0DD3AD7`.## Rules
+  `4ED0A2F2F0A8A4CCEFC26434A45A7F67A503224B4C0C74D6690473C4C6A8DA3A`.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
