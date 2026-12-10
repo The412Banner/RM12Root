@@ -248,7 +248,10 @@ None.
 - PR #133 remains MERGEABLE / CLEAN with all three checks SUCCESS; no merge
   performed.- #135 Xiaomi 18 Pro (Hongkong) closed as not planned per README policy.
 - OP16 stock restore: critical partitions verified stock, then rebooted; unit is
-  offline and waiting for boot/ADB. BL lock not executed.## Rules
+  offline and waiting for boot/ADB. BL lock not executed.- oplusreserve1 backups differ: 20261120 SHA 8442DB4A..., 20261207 unit2
+  24A7E0EF..., 112,893 differing bytes around 4.35 MB / 5.43 MB. Candidate
+  DeepTest/unlock record region; need provenance (which dump was approved).
+  No device write performed.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
