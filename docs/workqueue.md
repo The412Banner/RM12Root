@@ -199,7 +199,21 @@ None.
   cannot be created; the #134 log lacks the `using inline script` line,
   so that run was likely an older native library. Waiting for versionCode.
 - #123 kunzite HyperOS 4: refused; new device support remains closed, no
-  kunzite profile planned.## Rules
+  kunzite profile planned.
+### Physical BL lock experiment: gate
+
+- hawi boot path is `Stock UEFI -> patched UefiSecApp -> BDS -> boot.efi`.
+  A physical `flashing lock` enables AVB verification of UefiSecApp; the
+  patched image is not stock-signed, so BDS/Superfastboot cannot be assumed to
+  run after a real lock.
+- If stock UefiSecApp/qmcs/persist are restored before locking, the device can
+  boot stock, but there is no hawi path left to issue `flashing unlock`.
+- Therefore a physical lock cannot test hawi's `flashing unlock` unless a
+  pre-lock exploit can load unsigned EFI while locked. That is a separate
+  research problem.
+- Prerequisites if it is ever attempted: full critical-partition raw backups,
+  stock restore images, EDL/firehose access, data-wipe acceptance, and a spare
+  device. Do not lock the current test unit without them.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
