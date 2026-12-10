@@ -254,7 +254,8 @@ None.
   No device write performed.- OTA unaffected-partition baselines (stock .301):
   uefi 3C5A5E3C..., android_esp B925EB10..., uefisecapp C751F54A...,
   keymaster ACFBE07B... . Current device hashes still need temp root;
-  persist/frp/misc/oplusreserve1 are stateful and not hash-comparable.## Rules
+  persist/frp/misc/oplusreserve1 are stateful and not hash-comparable.- Added `docs/op16-301-stock-restore-manifest.md` with OTA A/B hashes and
+  the non-OTA qmcs/persist baselines.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
