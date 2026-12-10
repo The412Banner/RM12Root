@@ -242,7 +242,11 @@ None.
 - OP16 mode2-inspired unlock design:
   `docs/op16-mode2-inspired-unlock-design.md`. Cached stock ABL on qmcs for
   stock UnlockMenu; keymaster TA patch for actual RPMB unlock; no command
-  continuity across fastboot servers.## Rules
+  continuity across fastboot servers.
+- #123 third-party kunzite claim on HyperOS 4: noted, but policy unchanged.
+  kunzite remains unsupported; gate stays; self-risk only.
+- PR #133 remains MERGEABLE / CLEAN with all three checks SUCCESS; no merge
+  performed.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
