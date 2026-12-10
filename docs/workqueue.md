@@ -195,6 +195,9 @@ None.
 - #134 Redmi Note 14 Pro 5G (`note14pro`, supported profile): stage script
   creation fails before plant with `errno=13` (`create ksu_stage.sh failed`).
   Needs app versionCode, full clean-boot log and manager state; `needs-info`.
+  Current source already falls back to `g_stage_inline` when the temp file
+  cannot be created; the #134 log lacks the `using inline script` line,
+  so that run was likely an older native library. Waiting for versionCode.
 - #123 kunzite HyperOS 4: refused; new device support remains closed, no
   kunzite profile planned.## Rules
 
