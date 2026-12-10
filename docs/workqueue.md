@@ -80,7 +80,8 @@ None.
 - **#24 Xiaomi Pad 8** — closed 2026-12-06 after the 48-hour no-reply window; 1/3 result remains in README's Experimental devices with partial success as unstable/self-risk.
 - **PR #68 Find X9** — merged (`2019d9c`); own OPG07 boot image, 3/3 logs, lib SHA verified. Released as 2.5.19.
 
-## Recently closed`n`n- **#84 POCO F7** — 3/3, released as 2.5.22.
+## Recently closed`n`n- **#132 Redmi Note 15 4G** — closed 2026-12-10 as a new-device request; no support.
+- **#84 POCO F7** — 3/3, released as 2.5.22.
 
 - **#39 Xiaomi 14T Pro** — 3/3, released as 2.5.17.
 - **#85 POCO M8 Pro 5G (flourite OS3.0.308)** — 3/3, released as 2.5.21.
