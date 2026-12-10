@@ -73,3 +73,33 @@ PASS only if:
 - Any need for `flashing lock`.
 
 Do not use EDL or re-lock the bootloader as part of this test.
+
+## C route: stock ABL warning (validated 2026-12-10)
+
+Use this when the stock FastBoot Mode is reachable. It shows the genuine
+stock ABL warning, not a Superfastboot replica.
+
+```text
+1. Keep qmcs-bds-mode1.img (VbFakeLock installed) and full hawi boot.efi.
+2. Boot Android, then:
+     adb reboot bootloader
+   (or hardware key combo if adb is unavailable)
+3. Confirm:
+     fastboot getvar product      -> art
+     fastboot getvar unlocked     -> no   (mode1 overlay)
+     fastboot flashing get_unlock_ability -> 1
+4. Run:
+     fastboot flashing unlock
+5. The stock ABL warning appears. Select DO NOT UNLOCK THE BOOTLOADER
+   with Power.
+6. Reboot Android and verify data.
+
+Validated result:
+  - warning screen shown
+  - DeviceInfo write not observed
+  - Android booted, data intact
+  - physical BL remained unlocked
+```
+
+Do not select UNLOCK. The write-swallow path after confirmation is not yet
+validated.
