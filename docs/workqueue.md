@@ -235,7 +235,10 @@ None.
   verify the stock slot boots, and confirm the bootloader can fall back to it
   before any physical `flashing lock`. XBL contains generic Secure Boot /
   segment-hash strings but no readable `uefisecapp` verification path, so
-  external UefiSecApp verification remains unproven.## Rules
+  external UefiSecApp verification remains unproven.
+- qc-hawi XDA-equivalent unlock design:
+  `docs/op16-qc-hawi-unlock-flow.md` (UefiSecApp + qmcs + Superfastboot +
+  keymaster RPMB patch; six gates, recovery/stop conditions).## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
