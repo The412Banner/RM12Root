@@ -225,7 +225,12 @@ None.
   `DO NOT UNLOCK THE BOOTLOADER` selected.
 - Cancelled with Power; no DeviceInfo write observed, data remained. The
   physical BL was not re-locked; mode1 is a read overlay + write swallow.
-- Not tested: confirming UNLOCK (write swallow) and any wipe/RPMB side effect.## Rules
+- Not tested: confirming UNLOCK (write swallow) and any wipe/RPMB side effect.
+- UefiSecApp static audit: `uefisecapp.img` is a 192,512-byte AArch64
+  ELF with no AVB footer, no PE certificate and no section headers;
+  `uefi_a.img` is also ELF with no readable verification strings. No embedded
+  signature, but external XBL/UEFI verification is still undetermined. Do not
+  physical-lock the test unit yet.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
