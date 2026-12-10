@@ -10,12 +10,37 @@ XDA / Find X9 Ultra                 OP16 / qc-hawi
 ----------------------------------  ----------------------------------
 temporary root                      temporary root (Shark-en)
 patched ABL + EFI on efisp          patched UefiSecApp + qmcs EFI
-GBL bootloader                      BootMenu / Superfastboot
+GBL bootloader / GBL FastbootLib    BootMenu / Superfastboot FastbootLib
 mode2 KeyMaster spoof               optional (not required for RPMB)
 oem-unlock-toggle                   oem oem-unlock-toggle
-flashing unlock / format            DeviceInfo-side unlock
-RPMB unlock by stock ABL            keymaster-patcher TA (RPMB)
+flashing unlock                     flashing unlock (DeviceInfo)
+format data                         format data
+RPMB unlock                         keymaster-patcher TA (RPMB)
 ```
+
+Important: the GBL `flashing unlock` is handled by the **GBL fastboot
+implementation**, not by the stock ABL. In
+`gbl-chainload/edk2/QcomModulePkg/Library/FastbootLib/FastbootCmds.c`:
+
+```c
+{"flashing unlock", CmdFlashingUnlock},
+```
+
+```c
+CmdFlashingUnlock -> SetDeviceUnlock(UNLOCK, TRUE)
+SetDeviceUnlock    -> IsAllowUnlock, SetDeviceUnlockValue, no wipe
+```
+
+So the XDA flow is:
+
+```text
+GBL bootloader
+  fastboot oem oem-unlock-toggle
+  fastboot flashing unlock       (GBL FastbootLib -> DeviceInfo)
+  format data
+```
+
+The stock ABL is not the screen that handles that command.
 
 The essential OP16 substitution is:
 
@@ -30,12 +55,14 @@ which runs before the stock ABL, like GBL does on the X9 Ultra.
 ```text
 oem oem-unlock-toggle      FRP OEM-unlock-allowed bit
 flashing get_unlock_ability
-flashing unlock            DeviceInfo is_unlocked
-flash keymaster_a          patched keymaster TA (actual RPMB unlock)
+flashing unlock            DeviceInfo is_unlocked (no wipe/FBE work)
+flash keymaster_a          patched keymaster TA (RPMB)
 ```
 
-`flashing unlock` alone does not update RPMB. The actual bootloader state
-change comes from the patched Keymaster TA writing RPMB[0xD]=1 / [0xE]=1.
+`flashing unlock` alone does not update RPMB. GBL's handler writes DeviceInfo
+and explicitly skips the wipe. The actual persistent bootloader state change
+comes from the patched Keymaster TA writing RPMB[0xD]=1 / [0xE]=1.
+
 
 ## Payloads
 
