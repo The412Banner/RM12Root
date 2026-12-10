@@ -230,7 +230,12 @@ None.
   ELF with no AVB footer, no PE certificate and no section headers;
   `uefi_a.img` is also ELF with no readable verification strings. No embedded
   signature, but external XBL/UEFI verification is still undetermined. Do not
-  physical-lock the test unit yet.## Rules
+  physical-lock the test unit yet.
+- Lock-readiness prerequisite: keep a stock UefiSecApp on the inactive slot,
+  verify the stock slot boots, and confirm the bootloader can fall back to it
+  before any physical `flashing lock`. XBL contains generic Secure Boot /
+  segment-hash strings but no readable `uefisecapp` verification path, so
+  external UefiSecApp verification remains unproven.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
