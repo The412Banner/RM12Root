@@ -255,7 +255,10 @@ None.
   uefi 3C5A5E3C..., android_esp B925EB10..., uefisecapp C751F54A...,
   keymaster ACFBE07B... . Current device hashes still need temp root;
   persist/frp/misc/oplusreserve1 are stateful and not hash-comparable.- Added `docs/op16-301-stock-restore-manifest.md` with OTA A/B hashes and
-  the non-OTA qmcs/persist baselines.## Rules
+  the non-OTA qmcs/persist baselines.- gbl_root_hawi BLTools integration confirmed: `BLTools.inf` is in
+  `AndroidToolsPkg.dsc`, `SuperFbText.c` has the "BL Tools" menu entry, and
+  `bl_flasher.sh` installs `tools/BLTools.efi`. The write path is real; the
+  remaining uncertainties are locked BDS execution and TEE write acceptance.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
