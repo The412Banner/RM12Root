@@ -184,7 +184,11 @@ None.
   READ_CONFIG clears is_unlocked/is_unlock_critical; WRITE_CONFIG returns
   success without writing. Test qmcs:
   `qmcs-bds-mode1.img` SHA-256
-  `4ED0A2F2F0A8A4CCEFC26434A45A7F67A503224B4C0C74D6690473C4C6A8DA3A`.## Rules
+  `4ED0A2F2F0A8A4CCEFC26434A45A7F67A503224B4C0C74D6690473C4C6A8DA3A`.
+- PR #133 `feat(v2562): root the X300 Ultra on 17.1.7.6 with every manager`
+  (neyako): checks `assemble-debug`, `rust-runners`, `apk-lib` all SUCCESS;
+  mergeable. Adds the 17.1.7.6 V2562 profile, CVE-2026-99491 plant, FinaSU
+  module and per-build symbol tables. Not merged; needs maintainer review.## Rules
 
 - Tester-facing comments: request/result only. Put technical analysis in docs/workqueue, not in the Issue.\n- When new evidence changes the ask, update the existing comment or state what changed; never append a contradictory conclusion.\n- Before replying to a device/kernel issue, complete the trace in
   `docs/profile-triage.md` (kernel -> enum -> gate -> runtime result).
