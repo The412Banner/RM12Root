@@ -34,3 +34,6 @@ ports/v2505a/**/*.py[cod]
 ports/v2505a/tools/vendor/
 
 exploit/target/
+
+# Local native-library backups
+app/app/src/main/jniLibs/arm64-v8a/*.bak-*
