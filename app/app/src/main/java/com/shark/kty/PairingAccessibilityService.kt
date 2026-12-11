@@ -177,7 +177,6 @@ class PairingAccessibilityService : AccessibilityService() {
         runCatching {
             val prefs = getSharedPreferences("pyb110", MODE_PRIVATE)
             if (!prefs.getBoolean(AutoRootBootReceiver.KEY_ENABLED, false)) return
-            if (android.os.SystemClock.elapsedRealtime() > 5 * 60_000L) return
             val boot = android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
             if (boot != -1 && prefs.getInt("auto_root_boot_count", -2) == boot) return
             prefs.edit().putInt("auto_root_boot_count", boot).apply()

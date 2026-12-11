@@ -21,6 +21,14 @@ class AutoRootBootReceiver : BroadcastReceiver() {
         val prefs = context.getSharedPreferences("pyb110", Context.MODE_PRIVATE)
         if (!prefs.getBoolean(KEY_ENABLED, false)) return
 
+        // RM12 Root: the accessibility helper already started auto root for this boot.
+        // A late BOOT_COMPLETED must not mistake that running attempt for a failed one.
+        val boot = android.provider.Settings.Global.getInt(
+            context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1
+        )
+        if (boot != -1 && prefs.getInt("auto_root_boot_count", -2) == boot) return
+        prefs.edit().putInt("auto_root_boot_count", boot).apply()
+
         if (prefs.getBoolean(KEY_RUNNING, false)) {
             prefs.edit()
                 .putBoolean(KEY_ENABLED, false)

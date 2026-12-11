@@ -40,7 +40,6 @@ object WirelessAdb {
                 AdbKey(PreferenceAdbKeyStore(StellarSettings.getPreferences()), "stellar")
             }.getOrElse {
                 Log.e(TAG, "failed to load ADB key", it)
-                connected = false
                 return false
             }
             // Verify that the paired connection is usable before reporting success.
@@ -56,7 +55,8 @@ object WirelessAdb {
                 this.port = port
                 this.key = newKey
                 connected = true
-            } else {
+            } else if (!(connected && this.port != port)) {
+                // A failed try on another port (the door probe) must not drop a working connection.
                 connected = false
             }
             return ok

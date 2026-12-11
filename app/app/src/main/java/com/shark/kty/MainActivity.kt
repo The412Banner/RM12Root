@@ -3509,7 +3509,7 @@ class MainActivity : ComponentActivity() {
                     // The root tool opens the root manager by itself: come back to this app.
                     runCatching {
                         PrivService.newProcess(
-                            arrayOf("sh", "-c", "sleep 1; am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $packageName/com.shark.kty.MainActivity; sleep 2; am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $packageName/com.shark.kty.MainActivity"),
+                            arrayOf("sh", "-c", "for d in 0 0.4 0.8 1.5; do sleep \$d; am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $packageName/com.shark.kty.MainActivity >/dev/null 2>&1; done"),
                             shizukuEnv(), "/"
                         )
                     }
