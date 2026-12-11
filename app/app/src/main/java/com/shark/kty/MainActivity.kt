@@ -2815,6 +2815,12 @@ class MainActivity : ComponentActivity() {
                 .putBoolean(AutoRootBootReceiver.KEY_RUNNING, false).apply()
         }
         addLog("Auto root on boot: ${if (value) "on" else "off"}")
+        if (value) {
+            // The helper connects as soon as it is enabled; mark this boot as
+            // handled so it only starts a root run after the NEXT restart.
+            val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+            getSharedPreferences("pyb110", MODE_PRIVATE).edit().putInt("auto_root_boot_count", boot).commit()
+        }
         // RM12 Root: the boot trigger is this app's accessibility helper (the
         // phone blocks normal boot start-up). Switch it on or off through the
         // connection, so the user has nothing to do in Settings.
