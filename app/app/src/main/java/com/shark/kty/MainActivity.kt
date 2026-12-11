@@ -495,6 +495,7 @@ class MainActivity : ComponentActivity() {
         StellarSettings.init(this)
         resetSteps()
         requestShellBinder()
+        doorOpen = WirelessAdb.connected && WirelessAdb.port == DOOR_PORT
         tryDoorConnect()
         if (WirelessAdb.connected || PrivService.pick() != null) {
             ShellSupervisorService.start(this)
@@ -3200,7 +3201,14 @@ class MainActivity : ComponentActivity() {
                     withContext(Dispatchers.Main) { launchManager() }
                 }
                 if (wasAuto) {
-                    withContext(Dispatchers.Main) { runCatching { moveTaskToBack(true) } }
+                    withContext(Dispatchers.Main) {
+                        runCatching {
+                            startActivity(
+                                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
                 }
                 if (softReboot && rc == 0 && active) {
                     val delayMin = softRebootDelayMin
