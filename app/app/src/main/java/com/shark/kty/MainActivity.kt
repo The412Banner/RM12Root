@@ -88,6 +88,11 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Toys
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.rounded.CheckCircleOutline
@@ -292,6 +297,9 @@ class MainActivity : ComponentActivity() {
     private var tab by mutableStateOf(AppTab.HOME)
     private var showManual by mutableStateOf(false)
     private var showExtras by mutableStateOf(false)
+    private var showFanLights by mutableStateOf(false)
+    private var fanState by mutableStateOf<FanLights.State?>(null)
+    private var fanError by mutableStateOf<String?>(null)
     private var historyEntries by mutableStateOf(listOf<HistoryEntry>())
     private var historyDetail by mutableStateOf<HistoryEntry?>(null)
     private var historyDetailText by mutableStateOf("")
@@ -594,14 +602,15 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun AppRoot() {
         val dark = CouiTheme.isDark
-        val overlayVisible = showManual || showExtras
+        val overlayVisible = showManual || showExtras || showFanLights
         BackHandler(
-            enabled = aboutLicense != null || showManual || showExtras ||
+            enabled = aboutLicense != null || showManual || showExtras || showFanLights ||
                 (tab == AppTab.ABOUT && aboutPage == AboutPage.LICENSES)
         ) {
             when {
                 aboutLicense != null -> aboutLicense = null
                 showManual -> showManual = false
+                showFanLights -> showFanLights = false
                 showExtras -> showExtras = false
                 tab == AppTab.ABOUT && aboutPage == AboutPage.LICENSES -> aboutPage = AboutPage.HOME
             }
@@ -610,6 +619,7 @@ class MainActivity : ComponentActivity() {
             modifier = Modifier.fillMaxSize(),
             topBar = {
                 when {
+                    showFanLights -> AppTopBar(stringResource(R.string.fl_title), onBack = { showFanLights = false })
                     showExtras -> AppTopBar(stringResource(R.string.extras), onBack = { showExtras = false })
                     showManual -> AppTopBar(stringResource(R.string.manual), onBack = { showManual = false })
                     tab == AppTab.ABOUT && aboutPage == AboutPage.LICENSES ->
@@ -680,6 +690,20 @@ class MainActivity : ComponentActivity() {
                             .pointerInput(Unit) { detectTapGestures { } }
                     ) {
                         ExtrasScreen(inner)
+                    }
+                }
+                AnimatedVisibility(
+                    visible = showFanLights,
+                    enter = slideInHorizontally(tween(240)) { it } + fadeIn(tween(240)),
+                    exit = slideOutHorizontally(tween(240)) { it } + fadeOut(tween(240))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(CouiTheme.colorScheme.background)
+                            .pointerInput(Unit) { detectTapGestures { } }
+                    ) {
+                        FanLightsScreen(inner)
                     }
                 }
             }
@@ -1487,6 +1511,13 @@ class MainActivity : ComponentActivity() {
             ) { selectManager(it) }
             Divider(startIndent = itemDividerIndent())
             SettingItem(
+                icon = Icons.Filled.Toys,
+                title = stringResource(R.string.fl_title),
+                onClick = { showFanLights = true },
+                trailing = { Chevron() }
+            )
+            Divider(startIndent = itemDividerIndent())
+            SettingItem(
                 icon = Icons.Filled.Tune,
                 title = stringResource(R.string.extras),
                 onClick = { showExtras = true },
@@ -1738,6 +1769,195 @@ class MainActivity : ComponentActivity() {
                             title = stringResource(R.string.download_module),
                             onClick = { openDroidspacesDialog() },
                             trailing = { Chevron() }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /* ===== Fan & lights ===== */
+
+    private fun fanEffectLabel(key: String): String = when (key) {
+        "steady" -> getString(R.string.fl_steady)
+        "breathe" -> getString(R.string.fl_breathe)
+        "flashing" -> getString(R.string.fl_flashing)
+        "flow" -> getString(R.string.fl_flow)
+        "burst_flash" -> getString(R.string.fl_burst)
+        "audio_reactive" -> getString(R.string.fl_audio)
+        else -> key
+    }
+
+    private fun fanColorLabel(key: String): String = when {
+        key.startsWith("mix_color") -> getString(R.string.fl_mix, key.removePrefix("mix_color").toIntOrNull() ?: 0)
+        else -> when (key) {
+            "red" -> getString(R.string.fl_red)
+            "rose" -> getString(R.string.fl_rose)
+            "orange" -> getString(R.string.fl_orange)
+            "yellow" -> getString(R.string.fl_yellow)
+            "green_pure" -> getString(R.string.fl_bright_green)
+            "green" -> getString(R.string.fl_green)
+            "cyan" -> getString(R.string.fl_cyan)
+            "blue" -> getString(R.string.fl_blue)
+            "purple" -> getString(R.string.fl_purple)
+            "white" -> getString(R.string.fl_white)
+            "random_solid" -> getString(R.string.fl_random)
+            "random_mix" -> getString(R.string.fl_random_mix)
+            else -> key
+        }
+    }
+
+    private suspend fun refreshFanLights() {
+        val (rc, out) = withContext(Dispatchers.IO) { runRootCommand(FanLights.readScript(), 10) }
+        val parsed = if (rc == 0) FanLights.parse(out, FanLights.fanOffWanted(this)) else null
+        if (parsed != null) {
+            fanState = parsed
+            fanError = null
+        } else {
+            fanError = getString(R.string.fl_need_root)
+        }
+    }
+
+    private fun fanLightsAction(label: String, script: String?) {
+        if (script == null) {
+            addLog("Fan & lights: $label skipped (setting not found)")
+            return
+        }
+        lifecycleScope.launch {
+            val (rc, out) = withContext(Dispatchers.IO) { runRootCommand(script, 15) }
+            addLog("Fan & lights: $label rc=$rc ${out.take(80)}")
+            if (rc != 0) fanError = getString(R.string.fl_need_root)
+            refreshFanLights()
+        }
+    }
+
+    private fun setFanOn(on: Boolean) {
+        FanLights.setFanOffWanted(this, !on)
+        fanState = fanState?.copy(fanForcedOff = !on)
+        fanLightsAction(if (on) "fan on" else "fan off", if (on) FanLights.fanOnScript() else FanLights.fanOffScript())
+    }
+
+    private fun setBatteryLight(on: Boolean, effect: String, color: String) {
+        val st = fanState ?: return
+        fanState = st.copy(batteryOn = on, batteryEffect = effect, batteryColor = color)
+        fanLightsAction("battery light $on $effect $color", FanLights.batteryScript(st.sceneJson, on, effect, color))
+    }
+
+    @Composable
+    private fun FanLightsScreen(inner: PaddingValues) {
+        val colors = CouiPageDefaults.themeColors()
+        LaunchedEffect(showFanLights) {
+            while (showFanLights) {
+                refreshFanLights()
+                delay(3000)
+            }
+        }
+        val st = fanState
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = inner.calculateTopPadding() + 4.dp,
+                bottom = inner.calculateBottomPadding() + 16.dp
+            )
+        ) {
+            if (st == null) {
+                item {
+                    Text(
+                        text = fanError ?: "…",
+                        kind = CouiTextKind.Description,
+                        color = colors.summary,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 12.dp)
+                    )
+                }
+            } else {
+                item {
+                    Group {
+                        val fanOn = !st.fanForcedOff
+                        SettingItem(
+                            icon = Icons.Filled.Toys,
+                            title = stringResource(R.string.fl_fan),
+                            summary = when {
+                                st.fanForcedOff && st.guardHot -> stringResource(R.string.fl_guard_hot)
+                                st.fanRpm != null -> stringResource(R.string.fl_rpm, st.fanRpm)
+                                else -> null
+                            },
+                            onClick = { setFanOn(!fanOn) },
+                            trailing = { Switch(checked = fanOn, onCheckedChange = null, onDragCheckedChange = null) }
+                        )
+                    }
+                }
+                item { SectionLabel(stringResource(R.string.fl_fan_light)) }
+                item {
+                    Group {
+                        SettingSwitchItem(
+                            icon = Icons.Filled.Lightbulb,
+                            title = stringResource(R.string.fl_fan_light),
+                            checked = st.fanLightOn,
+                            onCheckedChange = { on ->
+                                fanState = st.copy(fanLightOn = on)
+                                fanLightsAction("fan light $on", FanLights.fanLightSwitchScript(on))
+                            }
+                        )
+                        Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                        DropdownItem(
+                            icon = Icons.Filled.AutoAwesome,
+                            title = stringResource(R.string.fl_effect),
+                            values = FanLights.fanEffects,
+                            selected = st.fanEffect,
+                            label = { fanEffectLabel(it) }
+                        ) { key ->
+                            fanState = st.copy(fanEffect = key)
+                            fanLightsAction("fan light effect $key", FanLights.fanEffectScript(key))
+                        }
+                        Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                        DropdownItem(
+                            icon = Icons.Filled.Palette,
+                            title = stringResource(R.string.fl_color),
+                            values = FanLights.fanColors,
+                            selected = st.fanColor,
+                            label = { fanColorLabel(it) }
+                        ) { key ->
+                            fanState = st.copy(fanColor = key)
+                            fanLightsAction("fan light colour $key", FanLights.fanColorScript(key))
+                        }
+                    }
+                }
+                if (st.batteryFound) item { SectionLabel(stringResource(R.string.fl_battery_light)) }
+                if (st.batteryFound) item {
+                    Group {
+                        SettingSwitchItem(
+                            icon = Icons.Filled.BatteryChargingFull,
+                            title = stringResource(R.string.fl_battery_light),
+                            checked = st.batteryOn,
+                            onCheckedChange = { on -> setBatteryLight(on, st.batteryEffect, st.batteryColor) }
+                        )
+                        Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                        DropdownItem(
+                            icon = Icons.Filled.AutoAwesome,
+                            title = stringResource(R.string.fl_effect),
+                            values = FanLights.batteryEffects,
+                            selected = st.batteryEffect,
+                            label = { fanEffectLabel(FanLights.batteryEffectName(it)) }
+                        ) { code -> setBatteryLight(st.batteryOn, code, st.batteryColor) }
+                        Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                        DropdownItem(
+                            icon = Icons.Filled.Palette,
+                            title = stringResource(R.string.fl_color),
+                            values = FanLights.batteryColors,
+                            selected = st.batteryColor,
+                            label = { fanColorLabel(FanLights.batteryColorName(it)) }
+                        ) { code -> setBatteryLight(st.batteryOn, st.batteryEffect, code) }
+                    }
+                }
+                fanError?.let { err ->
+                    item {
+                        Text(
+                            text = err,
+                            kind = CouiTextKind.Description,
+                            color = Color(0xFFD32F2F),
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp)
                         )
                     }
                 }
@@ -3553,6 +3773,10 @@ class MainActivity : ComponentActivity() {
                 val blockedNow = readUpdateBlock()
                 runOnUiThread { updatesBlocked = blockedNow }
                 if (active && blockedNow) runCatching { runRootCommand("setprop ctl.stop update_engine", 6) }
+                if (active && FanLights.fanOffWanted(this@MainActivity)) runCatching {
+                    val (frc, fout) = runRootCommand(FanLights.fanOffScript(), 10)
+                    addLog("Fan off again after root: rc=$frc $fout")
+                }
                 withContext(Dispatchers.Main) {
                     ksuActive = active
                     selinuxText = se
