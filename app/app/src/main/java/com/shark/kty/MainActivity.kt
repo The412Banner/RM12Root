@@ -1339,7 +1339,7 @@ class MainActivity : ComponentActivity() {
     private fun StatusCard(granted: Boolean) {
         val dark = CouiTheme.isDark
         val colors = CouiPageDefaults.themeColors(dark)
-        val backendName = PrivService.pick()?.label ?: "Wireless ADB"
+        val backendName = if (WirelessAdb.connected && WirelessAdb.port == DOOR_PORT) "Door" else PrivService.pick()?.label ?: "Phone"
         val green = if (dark) Color(0xFF1A3825) else Color(0xFFDFFAE4)
         val greenTint = Color(0xFF36D167)
         Group(colors = colors.copy(card = if (granted) green else colors.card)) {
@@ -2444,6 +2444,15 @@ class MainActivity : ComponentActivity() {
                 if (WirelessAdb.connected) { ok = true; break }
                 ok = WirelessAdb.connect(applicationContext, "127.0.0.1", DOOR_PORT)
                 if (ok) break
+                if (i == 0) {
+                    exportPublicKey()
+                    // Already rooted and allowed in the root manager: trust this app's key for the door.
+                    val script = trustKeyScript(ownAdbPublicKey())
+                    if (script.isNotEmpty()) runCatching {
+                        val p = ProcessBuilder("/system/bin/su", "-c", script + "true").redirectErrorStream(true).start()
+                        if (!p.waitFor(6, TimeUnit.SECONDS)) p.destroyForcibly()
+                    }
+                }
                 delay(2000)
             }
             doorConnectRunning = false
@@ -2464,6 +2473,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun ownAdbPublicKey(): String = runCatching {
+        StellarSettings.init(applicationContext)
+        String(
+            AdbKey(PreferenceAdbKeyStore(StellarSettings.getPreferences()), "stellar").adbPublicKey,
+            Charsets.UTF_8
+        ).trim('\u0000', ' ', '\n')
+    }.getOrDefault("")
+
+    private fun trustKeyScript(pub: String): String =
+        if (pub.isNotEmpty() && !pub.contains('\''))
+            "K=/data/misc/adb/adb_keys; touch \$K; grep -qF '${pub.substringBefore(' ')}' \$K || echo '$pub' >> \$K; " +
+                "chown system:shell \$K; chmod 640 \$K; restorecon \$K; "
+        else ""
+
+    /** Writes this app's adb public key where a helper (or the user) can read it. */
+    private fun exportPublicKey() {
+        runCatching {
+            val dir = getExternalFilesDir(null) ?: return
+            val pub = ownAdbPublicKey()
+            if (pub.isNotEmpty()) File(dir, "adb_pubkey.txt").writeText(pub + "\n")
+        }
+    }
+
     private fun readDoorProp(): Boolean = runCatching {
         val p = PrivService.newProcess(arrayOf("sh", "-c", "getprop persist.adb.tcp.port"), shizukuEnv(), "/")
         val out = p.getInputStream().bufferedReader().readText().trim()
@@ -2478,17 +2510,7 @@ class MainActivity : ComponentActivity() {
         doorMessage = null
         lifecycleScope.launch(Dispatchers.IO) {
             val script = if (open) {
-                StellarSettings.init(applicationContext)
-                val pub = runCatching {
-                    String(
-                        AdbKey(PreferenceAdbKeyStore(StellarSettings.getPreferences()), "stellar").adbPublicKey,
-                        Charsets.UTF_8
-                    ).trim('\u0000', ' ', '\n')
-                }.getOrDefault("")
-                val keyPart = if (pub.isNotEmpty() && !pub.contains('\''))
-                    "K=/data/misc/adb/adb_keys; touch \$K; grep -qF '${pub.substringBefore(' ')}' \$K || echo '$pub' >> \$K; " +
-                        "chown system:shell \$K; chmod 640 \$K; restorecon \$K; "
-                else ""
+                val keyPart = trustKeyScript(ownAdbPublicKey())
                 keyPart + "setprop persist.adb.tcp.port $DOOR_PORT && [ \"\$(getprop persist.adb.tcp.port)\" = $DOOR_PORT ]"
             } else {
                 "setprop persist.adb.tcp.port '' && [ -z \"\$(getprop persist.adb.tcp.port)\" ]"
