@@ -327,6 +327,7 @@ class MainActivity : ComponentActivity() {
     private var doorBusy by mutableStateOf(false)
     private var doorMessage by mutableStateOf<String?>(null)
     private var doorConnectRunning = false
+    private var helperDialogVisible by mutableStateOf(false)
     private var managerDialogVisible by mutableStateOf(false)
     private var autoRun = false
 
@@ -497,8 +498,12 @@ class MainActivity : ComponentActivity() {
         resetSteps()
         requestShellBinder()
         doorOpen = WirelessAdb.connected && WirelessAdb.port == DOOR_PORT
-        if (!isKernelSuInstalled()) managerDialogVisible = true
         tryDoorConnect()
+        if (intent?.getBooleanExtra(PairingAccessibilityService.EXTRA_CONTINUE_SETUP, false) == true &&
+            PairingAccessibilityService.setupActive(this) && !WirelessAdb.connected
+        ) {
+            startWirelessAdbPairing()
+        }
         if (WirelessAdb.connected || PrivService.pick() != null) {
             ShellSupervisorService.start(this)
         }
@@ -512,6 +517,7 @@ class MainActivity : ComponentActivity() {
                         binderReady = true
                         authorized = true
                         AdbPairingService.cancel(this@MainActivity)
+                        maybeContinueSetup()
                     } else {
                         addLog("Wireless ADB connection failed (port $adbPairingPort)")
                     }
@@ -678,6 +684,7 @@ class MainActivity : ComponentActivity() {
         UpdateDialog()
         DoorDialog()
         ManagerDialog()
+        HelperDialog()
         DroidspacesDialog()
         LicenseDetailDialog()
 
@@ -1424,7 +1431,7 @@ class MainActivity : ComponentActivity() {
                     .clip(CouiShape(28.dp, 2f))
                     .background(if (busy) colors.disabled else scheme.accent)
                     .clickable(enabled = !busy, role = Role.Button) {
-                        startWirelessAdbPairing()
+                        startSetup()
                     }
                     .padding(vertical = 12.dp, horizontal = 8.dp),
                 contentAlignment = Alignment.Center
@@ -1445,7 +1452,7 @@ class MainActivity : ComponentActivity() {
                     .background(if (busy) colors.disabled else scheme.accent)
                     .clickable(enabled = !busy, role = Role.Button) {
                         when {
-                            !binderReady -> startWirelessAdbPairing()
+                            !binderReady -> startSetup()
                             !authorized -> PrivService.request(REQ_SHIZUKU)
                             else -> runFlow()
                         }
@@ -2697,7 +2704,6 @@ class MainActivity : ComponentActivity() {
     private fun BeforeStartCard() {
         val colors = CouiPageDefaults.themeColors()
         val devOn = developerOptionsOn()
-        val ksuOn = isKernelSuInstalled()
         Group {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(
@@ -2728,23 +2734,13 @@ class MainActivity : ComponentActivity() {
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = (if (ksuOn) "\u2713" else "\u25CB") + "  2. Install KernelSU",
-                    kind = CouiTextKind.Body,
-                    color = if (ksuOn) Color(0xFF36D167) else colors.title,
-                    textAlign = TextAlign.Start
-                )
-                if (!ksuOn) {
-                    DialogLink("Install KernelSU") { managerDialogVisible = true }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "\u25CB  3. Tap First-time setup and pair with Wireless debugging",
+                    text = "2. Tap One-click root",
                     kind = CouiTextKind.Body,
                     color = colors.title,
                     textAlign = TextAlign.Start
                 )
                 Text(
-                    text = "      Needs Wi-Fi once. Then tap One-click root.",
+                    text = "      You switch on the RM12 Root helper once when Android asks. The app does the rest by itself: Wireless debugging, pairing, KernelSU and the root. Wi-Fi must be on.",
                     kind = CouiTextKind.Description,
                     color = colors.title,
                     textAlign = TextAlign.Start
@@ -2989,16 +2985,7 @@ class MainActivity : ComponentActivity() {
         }
         if (!isPairingAccessibilityEnabled()) {
             addLog("Pairing helper is not enabled")
-            android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.accessibility_prompt_title)
-                .setMessage(R.string.accessibility_prompt_message)
-                .setPositiveButton(R.string.accessibility_prompt_open) { _, _ ->
-                    runCatching {
-                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    }
-                }
-                .setNegativeButton(R.string.accessibility_prompt_skip, null)
-                .show()
+            helperDialogVisible = true
             return
         }
         addLog("Wireless ADB pairing: searching for the pairing service…")
@@ -3013,6 +3000,96 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+
+    /** One button for the whole first-time path: helper switch, pairing, KernelSU, root. */
+    private fun startSetup() {
+        if (binderReady && authorized) { runFlow(); return }
+        if (!developerOptionsOn()) {
+            Toast.makeText(this, "Turn on Developer options first: Settings > About phone > tap Build number 7 times.", Toast.LENGTH_LONG).show()
+            return
+        }
+        PairingAccessibilityService.startSetup(this)
+        startWirelessAdbPairing()
+    }
+
+    /** Connected during a guided setup: carry straight on with the root. */
+    private fun maybeContinueSetup() {
+        if (!PairingAccessibilityService.setupActive(this)) return
+        if (busy || !binderReady || !authorized) return
+        PairingAccessibilityService.stopSetup(this)
+        addLog("Setup: connected, starting the root")
+        runFlow()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1001 && PairingAccessibilityService.setupActive(this) &&
+            grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+        ) {
+            startWirelessAdbPairing()
+        }
+    }
+
+    private fun openHelperSettings() {
+        runCatching {
+            val comp = "$packageName/com.shark.kty.PairingAccessibilityService"
+            startActivity(
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                    putExtra(":settings:fragment_args_key", comp)
+                    putExtra(":settings:show_fragment_args", android.os.Bundle().apply { putString(":settings:fragment_args_key", comp) })
+                }
+            )
+        }
+    }
+
+    @Composable
+    private fun HelperDialog() {
+        if (!helperDialogVisible) return
+        Dialog(
+            onDismissRequest = { helperDialogVisible = false },
+            title = "One switch, then it is automatic",
+            confirmAction = CouiDialogAction(
+                text = "Open",
+                onClick = {
+                    helperDialogVisible = false
+                    openHelperSettings()
+                }
+            ),
+            dismissAction = CouiDialogAction(
+                text = "Not now",
+                onClick = {
+                    helperDialogVisible = false
+                    PairingAccessibilityService.stopSetup(this)
+                }
+            )
+        ) {
+            Column {
+                Spacer(Modifier.height(12.dp))
+                DialogBody(
+                    "Android only lets you switch this on yourself. On the next screen:\n\n" +
+                        "1. Tap \"RM12 Root helper\"\n2. Switch it on\n3. Tap Allow\n\n" +
+                        "The app then comes back by itself and does the rest: Wireless debugging, pairing, KernelSU and the root. Keep Wi-Fi on and do not touch the screen while it works."
+                )
+            }
+        }
+    }
+
+    /** Installs the bundled KernelSU through the adb connection: no install screen, no extra permission. */
+    private fun installKernelSuSilently(): Boolean = runCatching {
+        val dir = getExternalFilesDir(null) ?: return false
+        val out = File(dir, "KernelSU.apk")
+        assets.open(KSU_ASSET).use { input -> out.outputStream().use { input.copyTo(it) } }
+        val tmp = "/data/local/tmp/rm12root-ksu.apk"
+        val p = PrivService.newProcess(
+            arrayOf("sh", "-c", "cp '${out.absolutePath}' $tmp && pm install -r $tmp; rc=\$?; rm -f $tmp; exit \$rc"),
+            shizukuEnv(), "/"
+        )
+        val text = p.getInputStream().bufferedReader().readText().trim()
+        val rc = p.waitFor()
+        out.delete()
+        addLog("KernelSU install: rc=$rc $text")
+        rc == 0
+    }.getOrElse { addLog("KernelSU install failed: $it"); false }
 
     private fun isPairingAccessibilityEnabled(): Boolean {
         val enabled = runCatching {
@@ -3302,6 +3379,10 @@ class MainActivity : ComponentActivity() {
                 val (alreadyActive, _) = readDeviceState()
                 setStep(1, StepState.OK, backendPlain())
                 setStep(2, StepState.RUNNING)
+                if (manager == ManagerKind.KERNELSU && !isKernelSuInstalled()) {
+                    setStep(2, StepState.RUNNING, "Installing KernelSU")
+                    installKernelSuSilently()
+                }
                 val ksudPreflight = PrivService.newProcess(
                     arrayOf("sh", "-c",
                         "[ -n \"$(pm path '${manager.pkg}' 2>/dev/null)\" ] || [ -x /data/adb/ksu/bin/ksud ] || [ -x /data/adb/ksud ]"),
@@ -3423,7 +3504,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }.apply { isDaemon = true }.start()
                 }
-                if (rc == 0 && active && !softReboot && !wasAuto && !doorDialogVisible) {
+                if (false) {
                     withContext(Dispatchers.Main) { launchManager() }
                 }
                 if (wasAuto) {
