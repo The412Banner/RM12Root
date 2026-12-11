@@ -3021,7 +3021,7 @@ class MainActivity : ComponentActivity() {
         runFlow()
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 1001 && PairingAccessibilityService.setupActive(this) &&
             grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
