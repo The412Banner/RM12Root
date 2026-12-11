@@ -38,7 +38,7 @@ Only this exact phone and system version. Anything else will not work.
 1. Turn on Developer options (Settings > About phone > tap Build number seven times).
 2. Install the APK from [Releases](https://github.com/The412Banner/RM12Root/releases) and open it.
 3. Tap **One-click root**. The first time, the app asks you to switch on its helper once. After that the helper turns on Wireless debugging, pairs, installs the bundled KernelSU and roots the phone. It takes about half a minute.
-4. When asked, say yes to **keeping the door open** if you want the phone rooted again after every restart without doing anything.
+4. When asked, say yes to **keeping the door open** if you want the phone rooted again after every restart without doing anything. It is safe to say yes: the door only lets in this app (see "Is the door safe?" below).
 
 ## What this fork adds
 
@@ -51,7 +51,9 @@ Only this exact phone and system version. Anything else will not work.
 
 **Wireless debugging is only needed once.** The first setup uses it to get in. After the door is open, the app reaches the phone through the door alone, so you can switch Wireless debugging off and it will still root after every restart, even with Wi-Fi off. You only need Wireless debugging again if you close the door and want to set it up again after a restart.
 
-Good to know: while the door is open, adb listens on port 5555 on whatever network the phone is on, not only inside the phone. adb only accepts keys you have approved, but on networks you do not trust it is safer to switch the door off in the app.
+**Is the door safe?** Yes, for normal use. The door is locked: the phone only lets in devices holding a key you have approved, and the only key added by this app is the app's own, which never leaves the phone. Anything else that knocks is refused, or makes the phone show its usual "Allow debugging?" question, which you can simply decline. This is the same lock Android uses for Wireless debugging.
+
+Two honest notes: the door can be reached from the Wi-Fi network the phone is on (not from the internet through a normal home router), so never tap Allow on a debugging question you did not expect; and if you want it fully closed, for example on public Wi-Fi, switch "Keep the door open" off in the app at any time.
 
 ## Credits
 
