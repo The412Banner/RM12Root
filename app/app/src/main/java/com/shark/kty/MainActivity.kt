@@ -327,6 +327,7 @@ class MainActivity : ComponentActivity() {
     private var doorBusy by mutableStateOf(false)
     private var doorMessage by mutableStateOf<String?>(null)
     private var doorConnectRunning = false
+    private var managerDialogVisible by mutableStateOf(false)
     private var autoRun = false
 
     /* UI-only state hoisted for the COUI top bar / dialogs. */
@@ -496,6 +497,7 @@ class MainActivity : ComponentActivity() {
         resetSteps()
         requestShellBinder()
         doorOpen = WirelessAdb.connected && WirelessAdb.port == DOOR_PORT
+        if (!isKernelSuInstalled()) managerDialogVisible = true
         tryDoorConnect()
         if (WirelessAdb.connected || PrivService.pick() != null) {
             ShellSupervisorService.start(this)
@@ -675,6 +677,7 @@ class MainActivity : ComponentActivity() {
         }
         UpdateDialog()
         DoorDialog()
+        ManagerDialog()
         DroidspacesDialog()
         LicenseDetailDialog()
 
@@ -2413,6 +2416,58 @@ class MainActivity : ComponentActivity() {
 
     /* ===== RM12 Root additions ===== */
 
+    private fun isKernelSuInstalled(): Boolean =
+        runCatching { packageManager.getPackageInfo(ManagerKind.KERNELSU.pkg, 0); true }.getOrDefault(false)
+
+    /** Copies the bundled, tested KernelSU manager out of the app and opens Android's install screen. */
+    private fun installBundledKernelSu() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val file = runCatching {
+                val dir = File(cacheDir, "update").apply { mkdirs() }
+                val out = File(dir, "KernelSU.apk")
+                assets.open(KSU_ASSET).use { input -> out.outputStream().use { input.copyTo(it) } }
+                out
+            }.getOrNull()
+            withContext(Dispatchers.Main) {
+                if (file == null) {
+                    addLog("Could not unpack the bundled KernelSU")
+                } else if (!installApk(file)) {
+                    addLog("Allow installs from RM12 Root, then tap Install KernelSU again")
+                    managerDialogVisible = true
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun ManagerDialog() {
+        if (!managerDialogVisible) return
+        Dialog(
+            onDismissRequest = { managerDialogVisible = false },
+            title = "Install KernelSU first",
+            confirmAction = CouiDialogAction(
+                text = "Install KernelSU",
+                onClick = {
+                    managerDialogVisible = false
+                    installBundledKernelSu()
+                }
+            ),
+            dismissAction = CouiDialogAction(
+                text = "Not now",
+                onClick = { managerDialogVisible = false }
+            )
+        ) {
+            Column {
+                Spacer(Modifier.height(12.dp))
+                DialogBody(
+                    "KernelSU is the app that manages root once the phone is rooted. It must be installed before rooting.\n\n" +
+                        "RM12 Root carries the tested version (3.3.1). Tap Install KernelSU: the first time, Android asks you to allow installs from RM12 Root, then it shows the normal install screen.\n\n" +
+                        "When it is installed, come back here and continue."
+                )
+            }
+        }
+    }
+
     private fun resetSteps() {
         steps.clear()
         stepTitles.forEach { steps.add(FlowStep(it, StepState.PENDING)) }
@@ -3090,6 +3145,7 @@ class MainActivity : ComponentActivity() {
                 ).waitFor()
                 if (ksudPreflight != 0) {
                     setStep(2, StepState.FAIL, "Install the ${manager.fullLabel} app first.")
+                    if (manager == ManagerKind.KERNELSU) withContext(Dispatchers.Main) { managerDialogVisible = true }
                     addLog("Manager not installed: ${manager.pkg}. Install the manager APK first; ksud is executed from its APK, no bundled copy.")
                     return@launch
                 }
@@ -3458,6 +3514,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val REQ_SHIZUKU = 1001
         private const val DOOR_PORT = 5555
+        private const val KSU_ASSET = "kernelsu-v3.3.1.apk"
         private val PROFILE_BY_RELEASE: Map<String, ExploitKind> = mapOf(
             "6.18.21-android17-5-gf957accaf563-ab15926176-4k" to ExploitKind.CVE61821,
             "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k" to ExploitKind.CVE61821,
