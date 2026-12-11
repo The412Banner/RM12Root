@@ -328,6 +328,9 @@ class MainActivity : ComponentActivity() {
     private var doorMessage by mutableStateOf<String?>(null)
     private var doorConnectRunning = false
     private var helperDialogVisible by mutableStateOf(false)
+    private var updatesBlocked by mutableStateOf(false)
+    private var updateBlockBusy by mutableStateOf(false)
+    private var updateBlockDialogVisible by mutableStateOf(false)
     private var managerDialogVisible by mutableStateOf(false)
     private var autoRun = false
 
@@ -683,6 +686,7 @@ class MainActivity : ComponentActivity() {
         }
         UpdateDialog()
         DoorDialog()
+        UpdateBlockDialog()
         ManagerDialog()
         HelperDialog()
         DroidspacesDialog()
@@ -2814,6 +2818,16 @@ class MainActivity : ComponentActivity() {
                     } else updateAutoRootOnBoot(it)
                 }
             )
+            Divider(startIndent = itemDividerIndent(), color = colors.divider)
+            SettingSwitchItem(
+                icon = Icons.Filled.Security,
+                title = "Block system updates",
+                checked = updatesBlocked,
+                onCheckedChange = {
+                    if (PrivService.pick() == null) doorMessage = "Connect first (One-click root)."
+                    else if (it) updateBlockDialogVisible = true else setUpdateBlock(false)
+                }
+            )
             doorMessage?.let {
                 Text(
                     text = it,
@@ -2821,6 +2835,80 @@ class MainActivity : ComponentActivity() {
                     color = colors.title,
                     textAlign = TextAlign.Start,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+        }
+    }
+
+    /** True when the phone's own updater app is switched off. */
+    private fun readUpdateBlock(): Boolean = runCatching {
+        val p = PrivService.newProcess(arrayOf("sh", "-c", "pm list packages -d 2>/dev/null"), shizukuEnv(), "/")
+        val out = p.getInputStream().bufferedReader().readText()
+        p.waitFor()
+        out.lineSequence().any { it.trim() == "package:${UPDATE_PKGS.first()}" }
+    }.getOrDefault(false)
+
+    /**
+     * Switches the REDMAGIC system updater (FOTA app + its helper) off or on.
+     * Works through the adb connection, stays in force after restarts and needs no root to stay.
+     * With root it also stops/starts the service that writes updates (until the next restart).
+     */
+    private fun setUpdateBlock(block: Boolean) {
+        if (updateBlockBusy) return
+        updateBlockBusy = true
+        doorMessage = null
+        lifecycleScope.launch(Dispatchers.IO) {
+            val script = if (block) {
+                UPDATE_PKGS.joinToString("; ") { "pm disable-user --user 0 $it" } +
+                    "; settings put global ota_disable_automatic_update 1"
+            } else {
+                UPDATE_PKGS.joinToString("; ") { "pm enable --user 0 $it" }
+            }
+            runCatching {
+                val p = PrivService.newProcess(arrayOf("sh", "-c", script), shizukuEnv(), "/")
+                p.getInputStream().bufferedReader().readText()
+                p.waitFor()
+            }
+            runCatching { runRootCommand(if (block) "setprop ctl.stop update_engine" else "setprop ctl.start update_engine", 6) }
+            val now = readUpdateBlock()
+            getSharedPreferences("pyb110", MODE_PRIVATE).edit().putBoolean("block_updates", now).apply()
+            withContext(Dispatchers.Main) {
+                updateBlockBusy = false
+                updatesBlocked = now
+                doorMessage = when {
+                    now == block && block -> "System updates are blocked. This stays after restarts until you switch it off."
+                    now == block -> "System updates are allowed again."
+                    else -> "Could not change the update block."
+                }
+                addLog("Update block: wanted=$block now=$now")
+            }
+        }
+    }
+
+    @Composable
+    private fun UpdateBlockDialog() {
+        if (!updateBlockDialogVisible) return
+        Dialog(
+            onDismissRequest = { updateBlockDialogVisible = false },
+            title = "Block system updates?",
+            confirmAction = CouiDialogAction(
+                text = "Yes, block updates",
+                onClick = {
+                    updateBlockDialogVisible = false
+                    setUpdateBlock(true)
+                }
+            ),
+            dismissAction = CouiDialogAction(
+                text = "No",
+                onClick = { updateBlockDialogVisible = false }
+            )
+        ) {
+            Column {
+                Spacer(Modifier.height(12.dp))
+                DialogBody(
+                    "Rooting only works on the system version this phone has now. A system update would end it for good.\n\n" +
+                        "YES: the phone's own updater is switched off. It no longer checks for, downloads or installs system updates. This stays after restarts.\n\n" +
+                        "While blocked you also get no security fixes. Switch this off at any time to allow updates again."
                 )
             }
         }
@@ -2899,7 +2987,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val (active, se) = readDeviceState()
+                val blocked = readUpdateBlock()
                 withContext(Dispatchers.Main) {
+                    updatesBlocked = blocked
                     ksuActive = active
                     selinuxText = se
                 }
@@ -3460,6 +3550,9 @@ class MainActivity : ComponentActivity() {
                 setStep(3, if (rc == 0) StepState.OK else StepState.FAIL, if (rc == 0) "" else "The root tool stopped with code $rc. See the Logs tab.")
                 setStep(4, if (active) StepState.OK else StepState.FAIL, if (active) "The phone is rooted until the next restart" else "Root did not come up")
                 val doorNow = if (active) readDoorProp() else doorOpen
+                val blockedNow = readUpdateBlock()
+                runOnUiThread { updatesBlocked = blockedNow }
+                if (active && blockedNow) runCatching { runRootCommand("setprop ctl.stop update_engine", 6) }
                 withContext(Dispatchers.Main) {
                     ksuActive = active
                     selinuxText = se
@@ -3766,7 +3859,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val REQ_SHIZUKU = 1001
         private const val DOOR_PORT = 5555
+        private val UPDATE_PKGS = listOf("com.zte.zdm", "com.zte.zdmdaemon")
         private const val KSU_ASSET = "kernelsu-v3.3.1.apk"
+        private val UPDATE_PKGS = listOf("com.zte.zdm", "com.zte.zdmdaemon")
         private val PROFILE_BY_RELEASE: Map<String, ExploitKind> = mapOf(
             "6.18.21-android17-5-gf957accaf563-ab15926176-4k" to ExploitKind.CVE61821,
             "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k" to ExploitKind.CVE61821,
