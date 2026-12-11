@@ -1295,6 +1295,11 @@ class MainActivity : ComponentActivity() {
             item {
                 PrimaryActionCard()
             }
+            if (!(binderReady && authorized)) {
+                item {
+                    BeforeStartCard()
+                }
+            }
             item {
                 StepsCard()
             }
@@ -2683,6 +2688,70 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun developerOptionsOn(): Boolean =
+        Settings.Global.getInt(contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
+
+    /** Shown until the app is connected: what a first-time user has to do before rooting. */
+    @Composable
+    private fun BeforeStartCard() {
+        val colors = CouiPageDefaults.themeColors()
+        val devOn = developerOptionsOn()
+        val ksuOn = isKernelSuInstalled()
+        Group {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(
+                    text = "Before you start (first time only)",
+                    kind = CouiTextKind.SectionTitle,
+                    color = colors.title,
+                    textAlign = TextAlign.Start
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = (if (devOn) "\u2713" else "\u25CB") + "  1. Turn on Developer options",
+                    kind = CouiTextKind.Body,
+                    color = if (devOn) Color(0xFF36D167) else colors.title,
+                    textAlign = TextAlign.Start
+                )
+                if (!devOn) {
+                    Text(
+                        text = "      Settings > About phone > tap \"Build number\" 7 times. Rooting cannot start without it.",
+                        kind = CouiTextKind.Description,
+                        color = colors.title,
+                        textAlign = TextAlign.Start
+                    )
+                    DialogLink("Open About phone") {
+                        runCatching {
+                            startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = (if (ksuOn) "\u2713" else "\u25CB") + "  2. Install KernelSU",
+                    kind = CouiTextKind.Body,
+                    color = if (ksuOn) Color(0xFF36D167) else colors.title,
+                    textAlign = TextAlign.Start
+                )
+                if (!ksuOn) {
+                    DialogLink("Install KernelSU") { managerDialogVisible = true }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "\u25CB  3. Tap First-time setup and pair with Wireless debugging",
+                    kind = CouiTextKind.Body,
+                    color = colors.title,
+                    textAlign = TextAlign.Start
+                )
+                Text(
+                    text = "      Needs Wi-Fi once. Then tap One-click root.",
+                    kind = CouiTextKind.Description,
+                    color = colors.title,
+                    textAlign = TextAlign.Start
+                )
+            }
+        }
+    }
+
     @Composable
     private fun StepsCard() {
         val colors = CouiPageDefaults.themeColors()
@@ -3225,7 +3294,7 @@ class MainActivity : ComponentActivity() {
                 setStep(0, StepState.OK, deviceModel)
                 setStep(1, StepState.RUNNING)
                 if (PrivService.pick() == null) {
-                    setStep(1, StepState.FAIL, "No connection. Use First-time setup (Wireless debugging) once.")
+                    setStep(1, StepState.FAIL, if (developerOptionsOn()) "No connection. Use First-time setup (Wireless debugging) once." else "Developer options are off. Turn them on first: Settings > About phone > tap Build number 7 times.")
                     addLog("No privileged backend (Stellar/Shizuku) running")
                     return@launch
                 }
