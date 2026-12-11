@@ -39,6 +39,8 @@ Only this exact phone and system version. Anything else will not work.
 - "Block system updates" switch: turns off the REDMAGIC updater apps (`com.zte.zdm`, `com.zte.zdmdaemon`) and stops the update service, until you switch it back.
 - A plain step list that shows what is happening, a history of past runs, and no upstream update check.
 
+**Wireless debugging is only needed once.** The first setup uses it to get in. After the door is open, the app reaches the phone through the door alone, so you can switch Wireless debugging off and it will still root after every restart, even with Wi-Fi off. You only need Wireless debugging again if you close the door and want to set it up again after a restart.
+
 Good to know: while the door is open, adb listens on port 5555 on whatever network the phone is on, not only inside the phone. adb only accepts keys you have approved, but on networks you do not trust it is safer to switch the door off in the app.
 
 ## Credits
