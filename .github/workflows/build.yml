@@ -1,6 +1,11 @@
 name: build
 on:
   workflow_dispatch:
+    inputs:
+      stable:
+        description: "Plain version name (release build)"
+        type: boolean
+        default: false
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -29,7 +34,11 @@ jobs:
           set -euo pipefail
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/ks.p12"
           export SHARK_KEYSTORE="$RUNNER_TEMP/ks.p12"
-          export SHARK_VERSION_NAME="0.1.0+${GITHUB_SHA::7}"
+          BASE=$(sed -n 's/.*SHARK_VERSION_NAME") ?: "\(.*\)".*/\1/p' app/build.gradle.kts)
+          test -n "$BASE"
+          if [ "${{ inputs.stable }}" != "true" ]; then
+            export SHARK_VERSION_NAME="${BASE}+${GITHUB_SHA::7}"
+          fi
           chmod +x gradlew
           URLS=(
             "https://services.gradle.org/distributions/gradle-9.7.0-bin.zip"
