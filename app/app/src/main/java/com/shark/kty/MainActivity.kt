@@ -2246,6 +2246,100 @@ class MainActivity : ComponentActivity() {
                 }
             }
             item {
+                SectionLabel("Credits")
+            }
+            item {
+                Group {
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "Shark-en",
+                        summary = "The root tool this app is built on. By kpgc10kai and contributors. GPL-3.0",
+                        onClick = { uriHandler.openUri("https://github.com/kpgc10kai/Shark-en") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "KernelSU",
+                        summary = "Root manager, bundled unmodified (v3.3.1). By tiann (weishu) and contributors. GPL-3.0",
+                        onClick = { uriHandler.openUri("https://github.com/tiann/KernelSU") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "CVE-2026-98260 root kit",
+                        summary = "Original temporary-root work. By AzirX1337. MIT",
+                        onClick = { uriHandler.openUri("https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "YuKongA/CVE-2026-98260",
+                        summary = "Reference work used by Shark-en. By YuKongA",
+                        onClick = { uriHandler.openUri("https://github.com/YuKongA/CVE-2026-98260") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "Stellar",
+                        summary = "Wireless debugging pairing and connection code. By roro2239",
+                        onClick = { uriHandler.openUri("https://github.com/roro2239/Stellar") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "Shizuku API",
+                        summary = "Remote process API. By RikkaApps. Apache-2.0",
+                        onClick = { uriHandler.openUri("https://github.com/RikkaApps/Shizuku-API") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "COUI-Kit",
+                        summary = "The interface kit. By ItosEO. MPL-2.0",
+                        onClick = { uriHandler.openUri("https://github.com/ItosEO/COUI-Kit") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "susfs4ksu-lkm",
+                        summary = "Kernel module shipped with the tool. By inforcqb. GPL-2.0",
+                        onClick = { uriHandler.openUri("https://github.com/inforcqb/susfs4ksu-lkm") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "Hybrid Mount",
+                        summary = "Kernel module shipped with the tool. By the Hybrid Mount project",
+                        onClick = { uriHandler.openUri("https://github.com/Hybrid-Mount/meta-hybrid_mount") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "KernelSU-Next",
+                        summary = "Supported manager and loader parts. By the KernelSU-Next project",
+                        onClick = { uriHandler.openUri("https://github.com/KernelSU-Next/KernelSU-Next") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "AboutLibraries",
+                        summary = "Licence list. By Mike Penz. Apache-2.0",
+                        onClick = { uriHandler.openUri("https://github.com/mikepenz/AboutLibraries") },
+                        trailing = { Chevron() }
+                    )
+                }
+            }
+            item {
                 Group {
                     SettingItem(
                         icon = Icons.Filled.Code,
@@ -3150,7 +3244,7 @@ class MainActivity : ComponentActivity() {
                     return@launch
                 }
                 setStep(2, StepState.OK, manager.fullLabel)
-                setStep(3, StepState.RUNNING, if (alreadyActive) "Root was already active; checking again" else "This can take up to a minute")
+                setStep(3, StepState.RUNNING, if (alreadyActive) "Root was already active; checking again" else "Takes up to a minute. Rarely the phone restarts by itself here: if so, open the app and try again.")
                 val nativeDir = applicationInfo.nativeLibraryDir
                 addLog("Starting ${exploit.fullLabel}")
                 val cmd = when (exploit) {
