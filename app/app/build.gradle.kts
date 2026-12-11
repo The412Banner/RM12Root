@@ -25,12 +25,12 @@ android {
     }
     buildToolsVersion = "37.0.0"
     defaultConfig {
-        applicationId = "com.shark.kty"
+        applicationId = "com.the412banner.rm12root"
         minSdk = 33
         targetSdk = 37
         // CI stamps the release tag so the in-app updater can compare versions.
-        versionCode = System.getenv("SHARK_VERSION_CODE")?.toIntOrNull() ?: 20600
-        versionName = System.getenv("SHARK_VERSION_NAME") ?: "2.6.0"
+        versionCode = System.getenv("SHARK_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("SHARK_VERSION_NAME") ?: "0.1.0"
         buildConfigField(
             "boolean",
             "ALLOW_EXPERIMENTAL_PROFILES",

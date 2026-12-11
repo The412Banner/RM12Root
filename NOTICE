@@ -115,3 +115,11 @@ profile-switch module described in entry 9.
           the original is available at the link above.
 
 The application icon is drawn by this project.
+
+RM12 Root addition: bundled KernelSU manager
+--------------------------------------------
+   Source: https://github.com/tiann/KernelSU (release v3.3.1, KernelSU_v3.3.1_32680-release.apk, unmodified)
+   License: GPL-3.0 (kernel parts GPL-2.0)
+   Used: shipped unmodified as assets/kernelsu-v3.3.1.apk so the user can install the
+         tested manager from inside RM12 Root. sha256
+         b4a059ace71de2fa65cc7f12b1c58d55fc23ab25e057ee4230ce779742abe450

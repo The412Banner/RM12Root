@@ -141,6 +141,8 @@ import com.mikepenz.aboutlibraries.entity.Library
 import rikka.shizuku.Shizuku
 import roro.stellar.Stellar
 import roro.stellar.manager.StellarSettings
+import roro.stellar.manager.adb.AdbKey
+import roro.stellar.manager.adb.PreferenceAdbKeyStore
 import roro.stellar.manager.adb.AdbPairingService
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.heightIn
@@ -309,6 +311,26 @@ class MainActivity : ComponentActivity() {
     private var droidspacesSavedPath by mutableStateOf<String?>(null)
     private var pairingHelperEnabled by mutableStateOf(false)
 
+    /* RM12 Root: step list, fixed adb port ("door") and its dialog. */
+    private enum class StepState { PENDING, RUNNING, OK, FAIL }
+    private data class FlowStep(val title: String, val state: StepState, val detail: String = "")
+    private val stepTitles = listOf(
+        "Check phone and system version",
+        "Connect to the phone",
+        "Check the root manager app",
+        "Run the root",
+        "Confirm root works"
+    )
+    private val steps = mutableStateListOf<FlowStep>()
+    private var doorOpen by mutableStateOf(false)
+    private var doorDialogVisible by mutableStateOf(false)
+    private var doorBusy by mutableStateOf(false)
+    private var doorMessage by mutableStateOf<String?>(null)
+    private var doorConnectRunning = false
+    private var helperDialogVisible by mutableStateOf(false)
+    private var managerDialogVisible by mutableStateOf(false)
+    private var autoRun = false
+
     /* UI-only state hoisted for the COUI top bar / dialogs. */
     private var aboutPage by mutableStateOf(AboutPage.HOME)
     private var aboutLicense by mutableStateOf<LicenseItem?>(null)
@@ -347,7 +369,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         pairingHelperEnabled = isPairingAccessibilityEnabled()
-        if (BuildConfig.VERSION_NAME.contains("exp", ignoreCase = true)) return
+        tryDoorConnect()
+        if (true) return // RM12 Root: no automatic check against the upstream project's releases
         if (updateCheckedThisForeground) return
         updateCheckedThisForeground = true
         if (updateDialogVisible || updateDownloading) return
@@ -472,7 +495,15 @@ class MainActivity : ComponentActivity() {
             addLog("Auto root on boot: starting")
         }
         StellarSettings.init(this)
+        resetSteps()
         requestShellBinder()
+        doorOpen = WirelessAdb.connected && WirelessAdb.port == DOOR_PORT
+        tryDoorConnect()
+        if (intent?.getBooleanExtra(PairingAccessibilityService.EXTRA_CONTINUE_SETUP, false) == true &&
+            PairingAccessibilityService.setupActive(this) && !WirelessAdb.connected
+        ) {
+            startWirelessAdbPairing()
+        }
         if (WirelessAdb.connected || PrivService.pick() != null) {
             ShellSupervisorService.start(this)
         }
@@ -486,6 +517,7 @@ class MainActivity : ComponentActivity() {
                         binderReady = true
                         authorized = true
                         AdbPairingService.cancel(this@MainActivity)
+                        maybeContinueSetup()
                     } else {
                         addLog("Wireless ADB connection failed (port $adbPairingPort)")
                     }
@@ -580,7 +612,7 @@ class MainActivity : ComponentActivity() {
                     tab == AppTab.ABOUT && aboutPage == AboutPage.LICENSES ->
                         AppTopBar(stringResource(R.string.licenses), onBack = { aboutPage = AboutPage.HOME })
                     else -> AppTopBar(
-                        title = if (tab == AppTab.HOME) "Shark-en" else stringResource(tab.labelRes),
+                        title = if (tab == AppTab.HOME) "RM12 Root" else stringResource(tab.labelRes),
                         large = tab == AppTab.HOME,
                         actions = if (tab == AppTab.LOGS) {
                             {
@@ -650,6 +682,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         UpdateDialog()
+        DoorDialog()
+        ManagerDialog()
+        HelperDialog()
         DroidspacesDialog()
         LicenseDetailDialog()
 
@@ -1267,6 +1302,17 @@ class MainActivity : ComponentActivity() {
             item {
                 PrimaryActionCard()
             }
+            if (!(binderReady && authorized)) {
+                item {
+                    BeforeStartCard()
+                }
+            }
+            item {
+                StepsCard()
+            }
+            item {
+                DoorCard()
+            }
             item {
                 HomeEntriesCard()
             }
@@ -1309,7 +1355,7 @@ class MainActivity : ComponentActivity() {
     private fun StatusCard(granted: Boolean) {
         val dark = CouiTheme.isDark
         val colors = CouiPageDefaults.themeColors(dark)
-        val backendName = PrivService.pick()?.label ?: "Wireless ADB"
+        val backendName = if (WirelessAdb.connected && WirelessAdb.port == DOOR_PORT) "door" else PrivService.pick()?.label ?: "none yet"
         val green = if (dark) Color(0xFF1A3825) else Color(0xFFDFFAE4)
         val greenTint = Color(0xFF36D167)
         Group(colors = colors.copy(card = if (granted) green else colors.card)) {
@@ -1385,7 +1431,7 @@ class MainActivity : ComponentActivity() {
                     .clip(CouiShape(28.dp, 2f))
                     .background(if (busy) colors.disabled else scheme.accent)
                     .clickable(enabled = !busy, role = Role.Button) {
-                        startWirelessAdbPairing()
+                        startSetup()
                     }
                     .padding(vertical = 12.dp, horizontal = 8.dp),
                 contentAlignment = Alignment.Center
@@ -1406,7 +1452,7 @@ class MainActivity : ComponentActivity() {
                     .background(if (busy) colors.disabled else scheme.accent)
                     .clickable(enabled = !busy, role = Role.Button) {
                         when {
-                            !binderReady -> startWirelessAdbPairing()
+                            !binderReady -> startSetup()
                             !authorized -> PrivService.request(REQ_SHIZUKU)
                             else -> runFlow()
                         }
@@ -2212,6 +2258,100 @@ class MainActivity : ComponentActivity() {
                 }
             }
             item {
+                SectionLabel("Credits")
+            }
+            item {
+                Group {
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "Shark-en",
+                        summary = "The root tool this app is built on. By kpgc10kai and contributors. GPL-3.0",
+                        onClick = { uriHandler.openUri("https://github.com/kpgc10kai/Shark-en") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "KernelSU",
+                        summary = "Root manager, bundled unmodified (v3.3.1). By tiann (weishu) and contributors. GPL-3.0",
+                        onClick = { uriHandler.openUri("https://github.com/tiann/KernelSU") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "CVE-2026-98260 root kit",
+                        summary = "Original temporary-root work. By AzirX1337. MIT",
+                        onClick = { uriHandler.openUri("https://github.com/AzirX1337/CVE-2026-98260-OnePlus16-PYB110-Jailbreak") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "YuKongA/CVE-2026-98260",
+                        summary = "Reference work used by Shark-en. By YuKongA",
+                        onClick = { uriHandler.openUri("https://github.com/YuKongA/CVE-2026-98260") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "Stellar",
+                        summary = "Wireless debugging pairing and connection code. By roro2239",
+                        onClick = { uriHandler.openUri("https://github.com/roro2239/Stellar") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "Shizuku API",
+                        summary = "Remote process API. By RikkaApps. Apache-2.0",
+                        onClick = { uriHandler.openUri("https://github.com/RikkaApps/Shizuku-API") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "COUI-Kit",
+                        summary = "The interface kit. By ItosEO. MPL-2.0",
+                        onClick = { uriHandler.openUri("https://github.com/ItosEO/COUI-Kit") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "susfs4ksu-lkm",
+                        summary = "Kernel module shipped with the tool. By inforcqb. GPL-2.0",
+                        onClick = { uriHandler.openUri("https://github.com/inforcqb/susfs4ksu-lkm") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "Hybrid Mount",
+                        summary = "Kernel module shipped with the tool. By the Hybrid Mount project",
+                        onClick = { uriHandler.openUri("https://github.com/Hybrid-Mount/meta-hybrid_mount") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "KernelSU-Next",
+                        summary = "Supported manager and loader parts. By the KernelSU-Next project",
+                        onClick = { uriHandler.openUri("https://github.com/KernelSU-Next/KernelSU-Next") },
+                        trailing = { Chevron() }
+                    )
+                    Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                    SettingItem(
+                        icon = Icons.Filled.Code,
+                        title = "AboutLibraries",
+                        summary = "Licence list. By Mike Penz. Apache-2.0",
+                        onClick = { uriHandler.openUri("https://github.com/mikepenz/AboutLibraries") },
+                        trailing = { Chevron() }
+                    )
+                }
+            }
+            item {
                 Group {
                     SettingItem(
                         icon = Icons.Filled.Code,
@@ -2379,6 +2519,349 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /* ===== RM12 Root additions ===== */
+
+    private fun isKernelSuInstalled(): Boolean =
+        runCatching { packageManager.getPackageInfo(ManagerKind.KERNELSU.pkg, 0); true }.getOrDefault(false)
+
+    /** Copies the bundled, tested KernelSU manager out of the app and opens Android's install screen. */
+    private fun installBundledKernelSu() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val file = runCatching {
+                val dir = File(cacheDir, "update").apply { mkdirs() }
+                val out = File(dir, "KernelSU.apk")
+                assets.open(KSU_ASSET).use { input -> out.outputStream().use { input.copyTo(it) } }
+                out
+            }.getOrNull()
+            withContext(Dispatchers.Main) {
+                if (file == null) {
+                    addLog("Could not unpack the bundled KernelSU")
+                    Toast.makeText(this@MainActivity, "Could not unpack the built-in KernelSU", Toast.LENGTH_LONG).show()
+                } else if (!installApk(file)) {
+                    addLog("Allow installs from RM12 Root, then tap Install KernelSU again")
+                    managerDialogVisible = true
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun ManagerDialog() {
+        if (!managerDialogVisible) return
+        Dialog(
+            onDismissRequest = { managerDialogVisible = false },
+            title = "Install KernelSU first",
+            confirmAction = CouiDialogAction(
+                text = "Install KernelSU",
+                onClick = {
+                    managerDialogVisible = false
+                    installBundledKernelSu()
+                }
+            ),
+            dismissAction = CouiDialogAction(
+                text = "Not now",
+                onClick = { managerDialogVisible = false }
+            )
+        ) {
+            Column {
+                Spacer(Modifier.height(12.dp))
+                DialogBody(
+                    "KernelSU is the app that manages root once the phone is rooted. It must be installed before rooting.\n\n" +
+                        "RM12 Root carries the tested version (3.3.1). Tap Install KernelSU: the first time, Android asks you to allow installs from RM12 Root, then it shows the normal install screen.\n\n" +
+                        "When it is installed, come back here and continue."
+                )
+            }
+        }
+    }
+
+    private fun resetSteps() {
+        steps.clear()
+        stepTitles.forEach { steps.add(FlowStep(it, StepState.PENDING)) }
+    }
+
+    private fun setStep(index: Int, state: StepState, detail: String = "") {
+        runOnUiThread {
+            if (index in steps.indices) steps[index] = steps[index].copy(state = state, detail = detail)
+        }
+    }
+
+    private fun backendPlain(): String = when {
+        WirelessAdb.connected && WirelessAdb.port == DOOR_PORT -> "Connected through the door"
+        WirelessAdb.connected -> "Connected through Wireless debugging"
+        PrivService.pick() != null -> "Connected through ${PrivService.pick()?.label}"
+        else -> "Not connected"
+    }
+
+    /**
+     * Tries the fixed adb port on loopback. After a restart adbd can need a
+     * while, so an auto-root start keeps trying for about a minute.
+     */
+    private fun tryDoorConnect() {
+        if (WirelessAdb.connected || doorConnectRunning) return
+        doorConnectRunning = true
+        val tries = if (autoRootRequested) 30 else 2
+        lifecycleScope.launch(Dispatchers.IO) {
+            var ok = false
+            for (i in 0 until tries) {
+                if (WirelessAdb.connected) { ok = true; break }
+                ok = WirelessAdb.connect(applicationContext, "127.0.0.1", DOOR_PORT)
+                if (ok) break
+                if (i == 0) {
+                    exportPublicKey()
+                    // Already rooted and allowed in the root manager: trust this app's key for the door.
+                    val script = trustKeyScript(ownAdbPublicKey())
+                    if (script.isNotEmpty()) runCatching {
+                        val p = ProcessBuilder("/system/bin/su", "-c", script + "true").redirectErrorStream(true).start()
+                        if (!p.waitFor(6, TimeUnit.SECONDS)) p.destroyForcibly()
+                    }
+                }
+                delay(2000)
+            }
+            doorConnectRunning = false
+            withContext(Dispatchers.Main) {
+                if (ok) {
+                    val viaDoor = WirelessAdb.port == DOOR_PORT
+                    if (viaDoor && !doorOpen) addLog("Connected through the door (port $DOOR_PORT)")
+                    doorOpen = viaDoor
+                    binderReady = true
+                    authorized = true
+                    refreshKsuAsync()
+                    maybeStartAutoRoot()
+                } else if (autoRootRequested) {
+                    addLog("Auto root: the door did not answer")
+                    getSharedPreferences("pyb110", MODE_PRIVATE).edit()
+                        .putBoolean(AutoRootBootReceiver.KEY_RUNNING, false).apply()
+                }
+            }
+        }
+    }
+
+    private fun ownAdbPublicKey(): String = runCatching {
+        StellarSettings.init(applicationContext)
+        String(
+            AdbKey(PreferenceAdbKeyStore(StellarSettings.getPreferences()), "stellar").adbPublicKey,
+            Charsets.UTF_8
+        ).trim('\u0000', ' ', '\n')
+    }.getOrDefault("")
+
+    private fun trustKeyScript(pub: String): String =
+        if (pub.isNotEmpty() && !pub.contains('\''))
+            "K=/data/misc/adb/adb_keys; touch \$K; grep -qF '${pub.substringBefore(' ')}' \$K || echo '$pub' >> \$K; " +
+                "chown system:shell \$K; chmod 640 \$K; restorecon \$K; "
+        else ""
+
+    /** Writes this app's adb public key where a helper (or the user) can read it. */
+    private fun exportPublicKey() {
+        runCatching {
+            val dir = getExternalFilesDir(null) ?: return
+            val pub = ownAdbPublicKey()
+            if (pub.isNotEmpty()) File(dir, "adb_pubkey.txt").writeText(pub + "\n")
+        }
+    }
+
+    private fun readDoorProp(): Boolean = runCatching {
+        val p = PrivService.newProcess(arrayOf("sh", "-c", "getprop persist.adb.tcp.port"), shizukuEnv(), "/")
+        val out = p.getInputStream().bufferedReader().readText().trim()
+        p.waitFor()
+        out == DOOR_PORT.toString()
+    }.getOrDefault(false)
+
+    /** Opens or closes the door. Needs root, so it only works while rooted. */
+    private fun setDoor(open: Boolean) {
+        if (doorBusy) return
+        doorBusy = true
+        doorMessage = null
+        lifecycleScope.launch(Dispatchers.IO) {
+            val script = if (open) {
+                val keyPart = trustKeyScript(ownAdbPublicKey())
+                keyPart + "setprop persist.adb.tcp.port $DOOR_PORT && [ \"\$(getprop persist.adb.tcp.port)\" = $DOOR_PORT ]"
+            } else {
+                "setprop persist.adb.tcp.port '' && [ -z \"\$(getprop persist.adb.tcp.port)\" ]"
+            }
+            val (rc, out) = runRootCommand(script, 10)
+            withContext(Dispatchers.Main) {
+                doorBusy = false
+                if (rc == 0) {
+                    doorOpen = open
+                    getSharedPreferences("pyb110", MODE_PRIVATE).edit().putBoolean("door_asked", true).apply()
+                    if (!open && autoRootOnBoot) updateAutoRootOnBoot(false)
+                    doorMessage = if (open) "The door is open. It is used from the next restart on."
+                    else "The door is closed. It stays closed from the next restart on."
+                    addLog(if (open) "Door: opened (fixed adb port $DOOR_PORT, kept after restarts)" else "Door: closed")
+                } else {
+                    doorMessage = "Could not change the door. The phone must be rooted first, and this app must be allowed in the root manager."
+                    addLog("Door change failed rc=$rc $out")
+                }
+            }
+        }
+    }
+
+    private fun developerOptionsOn(): Boolean =
+        Settings.Global.getInt(contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
+
+    /** Shown until the app is connected: what a first-time user has to do before rooting. */
+    @Composable
+    private fun BeforeStartCard() {
+        val colors = CouiPageDefaults.themeColors()
+        val devOn = developerOptionsOn()
+        Group {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(
+                    text = "Before you start (first time only)",
+                    kind = CouiTextKind.SectionTitle,
+                    color = colors.title,
+                    textAlign = TextAlign.Start
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = (if (devOn) "\u2713" else "\u25CB") + "  1. Turn on Developer options",
+                    kind = CouiTextKind.Body,
+                    color = if (devOn) Color(0xFF36D167) else colors.title,
+                    textAlign = TextAlign.Start
+                )
+                if (!devOn) {
+                    Text(
+                        text = "      Settings > About phone > tap \"Build number\" 7 times. Rooting cannot start without it.",
+                        kind = CouiTextKind.Description,
+                        color = colors.title,
+                        textAlign = TextAlign.Start
+                    )
+                    DialogLink("Open About phone") {
+                        runCatching {
+                            startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "2. Tap One-click root",
+                    kind = CouiTextKind.Body,
+                    color = colors.title,
+                    textAlign = TextAlign.Start
+                )
+                Text(
+                    text = "      You switch on the RM12 Root helper once when Android asks. The app does the rest by itself: Wireless debugging, pairing, KernelSU and the root. Wi-Fi must be on.",
+                    kind = CouiTextKind.Description,
+                    color = colors.title,
+                    textAlign = TextAlign.Start
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun StepsCard() {
+        val colors = CouiPageDefaults.themeColors()
+        Group {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(
+                    text = "Steps",
+                    kind = CouiTextKind.SectionTitle,
+                    color = colors.title,
+                    textAlign = TextAlign.Start
+                )
+                steps.forEachIndexed { i, st ->
+                    Spacer(Modifier.height(8.dp))
+                    val mark = when (st.state) {
+                        StepState.PENDING -> "○"
+                        StepState.RUNNING -> "…"
+                        StepState.OK -> "✓"
+                        StepState.FAIL -> "✗"
+                    }
+                    val tint = when (st.state) {
+                        StepState.OK -> Color(0xFF36D167)
+                        StepState.FAIL -> Color(0xFFD32F2F)
+                        else -> colors.title
+                    }
+                    Text(
+                        text = "$mark  ${i + 1}. ${st.title}",
+                        kind = CouiTextKind.Body,
+                        color = tint,
+                        textAlign = TextAlign.Start
+                    )
+                    if (st.detail.isNotEmpty()) {
+                        Text(
+                            text = "      ${st.detail}",
+                            kind = CouiTextKind.Description,
+                            color = colors.title,
+                            textAlign = TextAlign.Start
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun DoorCard() {
+        val colors = CouiPageDefaults.themeColors()
+        Group {
+            SettingSwitchItem(
+                icon = Icons.Filled.Tune,
+                title = "Keep the door open",
+                checked = doorOpen,
+                onCheckedChange = { if (!ksuActive) doorMessage = "Root the phone first." else if (it) doorDialogVisible = true else setDoor(false) }
+            )
+            Divider(startIndent = itemDividerIndent(), color = colors.divider)
+            SettingSwitchItem(
+                icon = Icons.Filled.PowerSettingsNew,
+                title = "Auto root after restart",
+                checked = autoRootOnBoot,
+                onCheckedChange = {
+                    if (it && !doorOpen) {
+                        doorMessage = "Auto root needs the door. Turn on \"Keep the door open\" first."
+                    } else updateAutoRootOnBoot(it)
+                }
+            )
+            doorMessage?.let {
+                Text(
+                    text = it,
+                    kind = CouiTextKind.Description,
+                    color = colors.title,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun DoorDialog() {
+        if (!doorDialogVisible) return
+        val scheme = CouiTheme.colorScheme
+        Dialog(
+            onDismissRequest = { doorDialogVisible = false },
+            title = "Keep the door open?",
+            confirmAction = CouiDialogAction(
+                text = "Yes, keep it open",
+                onClick = {
+                    doorDialogVisible = false
+                    setDoor(true)
+                }
+            ),
+            dismissAction = CouiDialogAction(
+                text = "No",
+                onClick = {
+                    doorDialogVisible = false
+                    getSharedPreferences("pyb110", MODE_PRIVATE).edit().putBoolean("door_asked", true).apply()
+                }
+            )
+        ) {
+            Column {
+                Spacer(Modifier.height(12.dp))
+                DialogBody(
+                    "The door is a fixed debugging connection that this app uses to root the phone.\n\n" +
+                        "YES (recommended): the door stays open for good, also after restarts. " +
+                        "The app can then root again by itself, with no Wi-Fi, no pairing and no Wireless debugging. " +
+                        "The door is also reachable from any Wi-Fi network the phone joins, but only devices holding a trusted key can use it.\n\n" +
+                        "NO: nothing stays open. After every restart you turn on Wireless debugging and root from this app again.\n\n" +
+                        "You can change this at any time on the main screen while the phone is rooted."
+                )
+            }
+        }
+    }
+
     private fun addLog(line: String) {
         Log.i("PYB110", line)
         val stamped = "${timeFmt.format(java.util.Date())}  $line"
@@ -2406,6 +2889,7 @@ class MainActivity : ComponentActivity() {
         if (busy) return
         if (!binderReady || !authorized) return
         autoRootRequested = false
+        autoRun = true
         addLog("Auto root on boot: running")
         runFlow()
     }
@@ -2461,6 +2945,11 @@ class MainActivity : ComponentActivity() {
 
     private fun startWirelessAdbPairing() {
         StellarSettings.init(this)
+        if (!isPairingAccessibilityEnabled()) {
+            addLog("Pairing helper is not enabled")
+            helperDialogVisible = true
+            return
+        }
         val wanted = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= 33) {
             wanted.add(Manifest.permission.POST_NOTIFICATIONS)
@@ -2500,20 +2989,6 @@ class MainActivity : ComponentActivity() {
                 .show()
             return
         }
-        if (!isPairingAccessibilityEnabled()) {
-            addLog("Pairing helper is not enabled")
-            android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.accessibility_prompt_title)
-                .setMessage(R.string.accessibility_prompt_message)
-                .setPositiveButton(R.string.accessibility_prompt_open) { _, _ ->
-                    runCatching {
-                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    }
-                }
-                .setNegativeButton(R.string.accessibility_prompt_skip, null)
-                .show()
-            return
-        }
         addLog("Wireless ADB pairing: searching for the pairing service…")
         startForegroundService(AdbPairingService.startIntent(this))
         runCatching {
@@ -2526,6 +3001,96 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+
+    /** One button for the whole first-time path: helper switch, pairing, KernelSU, root. */
+    private fun startSetup() {
+        if (binderReady && authorized) { runFlow(); return }
+        if (!developerOptionsOn()) {
+            Toast.makeText(this, "Turn on Developer options first: Settings > About phone > tap Build number 7 times.", Toast.LENGTH_LONG).show()
+            return
+        }
+        PairingAccessibilityService.startSetup(this)
+        startWirelessAdbPairing()
+    }
+
+    /** Connected during a guided setup: carry straight on with the root. */
+    private fun maybeContinueSetup() {
+        if (!PairingAccessibilityService.setupActive(this)) return
+        if (busy || !binderReady || !authorized) return
+        PairingAccessibilityService.stopSetup(this)
+        addLog("Setup: connected, starting the root")
+        runFlow()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1001 && PairingAccessibilityService.setupActive(this) &&
+            grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+        ) {
+            startWirelessAdbPairing()
+        }
+    }
+
+    private fun openHelperSettings() {
+        runCatching {
+            val comp = "$packageName/com.shark.kty.PairingAccessibilityService"
+            startActivity(
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                    putExtra(":settings:fragment_args_key", comp)
+                    putExtra(":settings:show_fragment_args", android.os.Bundle().apply { putString(":settings:fragment_args_key", comp) })
+                }
+            )
+        }
+    }
+
+    @Composable
+    private fun HelperDialog() {
+        if (!helperDialogVisible) return
+        Dialog(
+            onDismissRequest = { helperDialogVisible = false },
+            title = "One switch, then it is automatic",
+            confirmAction = CouiDialogAction(
+                text = "Open",
+                onClick = {
+                    helperDialogVisible = false
+                    openHelperSettings()
+                }
+            ),
+            dismissAction = CouiDialogAction(
+                text = "Not now",
+                onClick = {
+                    helperDialogVisible = false
+                    PairingAccessibilityService.stopSetup(this)
+                }
+            )
+        ) {
+            Column {
+                Spacer(Modifier.height(12.dp))
+                DialogBody(
+                    "Android only lets you switch this on yourself. On the next screen:\n\n" +
+                        "1. Tap \"RM12 Root helper\"\n2. Switch it on\n3. Tap Allow\n\n" +
+                        "The app then comes back by itself and does the rest: Wireless debugging, pairing, KernelSU and the root. Keep Wi-Fi on and do not touch the screen while it works."
+                )
+            }
+        }
+    }
+
+    /** Installs the bundled KernelSU through the adb connection: no install screen, no extra permission. */
+    private fun installKernelSuSilently(): Boolean = runCatching {
+        val dir = getExternalFilesDir(null) ?: return false
+        val out = File(dir, "KernelSU.apk")
+        assets.open(KSU_ASSET).use { input -> out.outputStream().use { input.copyTo(it) } }
+        val tmp = "/data/local/tmp/rm12root-ksu.apk"
+        val p = PrivService.newProcess(
+            arrayOf("sh", "-c", "cp '${out.absolutePath}' $tmp && pm install -r $tmp; rc=\$?; rm -f $tmp; exit \$rc"),
+            shizukuEnv(), "/"
+        )
+        val text = p.getInputStream().bufferedReader().readText().trim()
+        val rc = p.waitFor()
+        out.delete()
+        addLog("KernelSU install: rc=$rc $text")
+        rc == 0
+    }.getOrElse { addLog("KernelSU install failed: $it"); false }
 
     private fun isPairingAccessibilityEnabled(): Boolean {
         val enabled = runCatching {
@@ -2547,15 +3112,37 @@ class MainActivity : ComponentActivity() {
                 .putBoolean(AutoRootBootReceiver.KEY_RUNNING, false).apply()
         }
         addLog("Auto root on boot: ${if (value) "on" else "off"}")
-        if (value && !Settings.canDrawOverlays(this)) {
-            addLog("Allow \"Display over other apps\" so the root flow can start after boot")
-            runCatching {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName")
-                    )
-                )
+        if (value) {
+            // The helper connects as soon as it is enabled; mark this boot as
+            // handled so it only starts a root run after the NEXT restart.
+            val boot = Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+            getSharedPreferences("pyb110", MODE_PRIVATE).edit().putInt("auto_root_boot_count", boot).commit()
+        }
+        // RM12 Root: the boot trigger is this app's accessibility helper (the
+        // phone blocks normal boot start-up). Switch it on or off through the
+        // connection, so the user has nothing to do in Settings.
+        lifecycleScope.launch(Dispatchers.IO) {
+            val c = "$packageName/com.shark.kty.PairingAccessibilityService"
+            val script = if (value)
+                "C='$c'; E=\$(settings get secure enabled_accessibility_services); " +
+                    "case \"\$E\" in *\"\$C\"*) ;; null|'') settings put secure enabled_accessibility_services \"\$C\";; " +
+                    "*) settings put secure enabled_accessibility_services \"\$E:\$C\";; esac; " +
+                    "settings put secure accessibility_enabled 1; settings get secure enabled_accessibility_services | grep -qF \"\$C\""
+            else
+                "C='$c'; E=\$(settings get secure enabled_accessibility_services); " +
+                    "N=\$(echo \"\$E\" | tr ':' '\\n' | grep -vxF \"\$C\" | grep -vx null | paste -sd: -); " +
+                    "settings put secure enabled_accessibility_services \"\$N\"; true"
+            val rc = runCatching {
+                PrivService.newProcess(arrayOf("sh", "-c", script), shizukuEnv(), "/").waitFor()
+            }.getOrDefault(-1)
+            withContext(Dispatchers.Main) {
+                if (value && rc != 0) {
+                    doorMessage = "Could not switch on the start-up helper. Connect first, then try again."
+                    addLog("Auto root helper enable failed rc=$rc")
+                } else {
+                    doorMessage = if (value) "Auto root is on. After a restart the phone roots itself in about a minute." else null
+                }
+                pairingHelperEnabled = isPairingAccessibilityEnabled()
             }
         }
     }
@@ -2761,6 +3348,9 @@ class MainActivity : ComponentActivity() {
 
     private fun runFlow() {
         busy = true
+        resetSteps()
+        val wasAuto = autoRun
+        autoRun = false
         val softReboot = softRebootAfter
         val startedAt = System.currentTimeMillis()
         HistoryStore.start(applicationContext, manager.fullLabel, exploit.fullLabel, kernelVersion, deviceModel)
@@ -2768,7 +3358,9 @@ class MainActivity : ComponentActivity() {
             var success = false
             var exit = -1
             try {
+                setStep(0, StepState.RUNNING)
                 if (exploit == ExploitKind.UNSUPPORTED) {
+                    setStep(0, StepState.FAIL, "This system version is not supported: $kernelVersion")
                     withContext(Dispatchers.Main) {
                         android.widget.Toast.makeText(
                             applicationContext,
@@ -2778,20 +3370,33 @@ class MainActivity : ComponentActivity() {
                     }
                     return@launch
                 }
+                setStep(0, StepState.OK, deviceModel)
+                setStep(1, StepState.RUNNING)
                 if (PrivService.pick() == null) {
+                    setStep(1, StepState.FAIL, if (developerOptionsOn()) "No connection. Use First-time setup (Wireless debugging) once." else "Developer options are off. Turn them on first: Settings > About phone > tap Build number 7 times.")
                     addLog("No privileged backend (Stellar/Shizuku) running")
                     return@launch
                 }
                 val (alreadyActive, _) = readDeviceState()
+                setStep(1, StepState.OK, backendPlain())
+                setStep(2, StepState.RUNNING)
+                if (manager == ManagerKind.KERNELSU && !isKernelSuInstalled()) {
+                    setStep(2, StepState.RUNNING, "Installing KernelSU")
+                    installKernelSuSilently()
+                }
                 val ksudPreflight = PrivService.newProcess(
                     arrayOf("sh", "-c",
                         "[ -n \"$(pm path '${manager.pkg}' 2>/dev/null)\" ] || [ -x /data/adb/ksu/bin/ksud ] || [ -x /data/adb/ksud ]"),
                     shizukuEnv(), "/"
                 ).waitFor()
                 if (ksudPreflight != 0) {
+                    setStep(2, StepState.FAIL, "Install the ${manager.fullLabel} app first.")
+                    if (manager == ManagerKind.KERNELSU) withContext(Dispatchers.Main) { managerDialogVisible = true }
                     addLog("Manager not installed: ${manager.pkg}. Install the manager APK first; ksud is executed from its APK, no bundled copy.")
                     return@launch
                 }
+                setStep(2, StepState.OK, manager.fullLabel)
+                setStep(3, StepState.RUNNING, if (alreadyActive) "Root was already active; checking again" else "Takes up to a minute. Rarely the phone restarts by itself here: if so, open the app and try again.")
                 val nativeDir = applicationInfo.nativeLibraryDir
                 addLog("Starting ${exploit.fullLabel}")
                 val cmd = when (exploit) {
@@ -2852,9 +3457,17 @@ class MainActivity : ComponentActivity() {
                 addLog("exploit exit=$rc")
                 val (active, se) = readDeviceState()
                 success = rc == 0 && active
+                setStep(3, if (rc == 0) StepState.OK else StepState.FAIL, if (rc == 0) "" else "The root tool stopped with code $rc. See the Logs tab.")
+                setStep(4, if (active) StepState.OK else StepState.FAIL, if (active) "The phone is rooted until the next restart" else "Root did not come up")
+                val doorNow = if (active) readDoorProp() else doorOpen
                 withContext(Dispatchers.Main) {
                     ksuActive = active
                     selinuxText = se
+                    if (active) {
+                        doorOpen = doorNow
+                        val asked = getSharedPreferences("pyb110", MODE_PRIVATE).getBoolean("door_asked", false)
+                        if (!doorNow && !asked && !wasAuto) doorDialogVisible = true
+                    }
                 }
                 addLog(if (active) "KernelSU module loaded" else "KernelSU module not loaded")
                 if (active) {
@@ -2892,8 +3505,24 @@ class MainActivity : ComponentActivity() {
                         }
                     }.apply { isDaemon = true }.start()
                 }
-                if (rc == 0 && active && !softReboot) {
-                    withContext(Dispatchers.Main) { launchManager() }
+                if (rc == 0 && active && !wasAuto) {
+                    // The root tool opens the root manager by itself: come back to this app.
+                    runCatching {
+                        PrivService.newProcess(
+                            arrayOf("sh", "-c", "sleep 1; am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $packageName/com.shark.kty.MainActivity; sleep 2; am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $packageName/com.shark.kty.MainActivity"),
+                            shizukuEnv(), "/"
+                        )
+                    }
+                }
+                if (wasAuto) {
+                    withContext(Dispatchers.Main) {
+                        runCatching {
+                            startActivity(
+                                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
                 }
                 if (softReboot && rc == 0 && active) {
                     val delayMin = softRebootDelayMin
@@ -3136,6 +3765,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val REQ_SHIZUKU = 1001
+        private const val DOOR_PORT = 5555
+        private const val KSU_ASSET = "kernelsu-v3.3.1.apk"
         private val PROFILE_BY_RELEASE: Map<String, ExploitKind> = mapOf(
             "6.18.21-android17-5-gf957accaf563-ab15926176-4k" to ExploitKind.CVE61821,
             "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k" to ExploitKind.CVE61821,
