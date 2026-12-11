@@ -127,7 +127,7 @@
     <string name="soft_reboot_in_min">In %1$d min</string>
     <string name="auto_root_on_boot">Auto root on boot</string>
     <string name="wireless_adb_pairing">Wireless ADB pairing</string>
-    <string name="wireless_adb_button">Wireless ADB</string>
+    <string name="wireless_adb_button">First-time setup</string>
     <string name="wireless_adb_connected_button">Wireless ADB</string>
     <string name="wireless_adb_pairing_summary">Pair over Wireless debugging; the helper can enter the code automatically</string>
     <string name="pairing_helper_title">Pairing helper</string>

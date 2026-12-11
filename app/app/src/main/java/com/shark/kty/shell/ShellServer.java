@@ -17,8 +17,8 @@ import java.util.regex.Pattern;
  */
 public final class ShellServer {
     public static final String TAG = "SharkShell";
-    public static final String PACKAGE = "com.shark.kty";
-    public static final String EXTERNAL_DIR = "/sdcard/Android/data/com.shark.kty/files";
+    public static final String PACKAGE = "com.the412banner.rm12root";
+    public static final String EXTERNAL_DIR = "/sdcard/Android/data/com.the412banner.rm12root/files";
     public static final String REQUEST_FILE = "binder-request";
 
     private ShellServer() {

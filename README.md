@@ -1,3 +1,13 @@
+# RM12 Root
+
+A private, simplified fork of [Shark-en](https://github.com/kpgc10kai/Shark-en) by kpgc10kai and its contributors, for the REDMAGIC 12 Pro. It shows each step of the temporary root, and can keep a fixed adb port ("the door") open so the phone can be rooted again after a restart without Wireless debugging.
+
+All root work is Shark-en's (GPL-3.0, see LICENSE and NOTICE). Root manager: [KernelSU](https://github.com/tiann/KernelSU) by weishu (not bundled). Changes in this fork: step list, door prompt and switch, door connection on 127.0.0.1:5555, auto root through the door, no upstream update check, own package name.
+
+The original Shark-en README follows.
+
+---
+
 <h1 align="center"><img src="docs/images/app-icon.png" width="56" height="56" align="absmiddle" alt="Shark-en"> Shark-en</h1>
 
 <p align="center"><b>One-click temporary root and manager-switching tool for multiple Android devices</b></p>

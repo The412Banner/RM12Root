@@ -141,6 +141,8 @@ import com.mikepenz.aboutlibraries.entity.Library
 import rikka.shizuku.Shizuku
 import roro.stellar.Stellar
 import roro.stellar.manager.StellarSettings
+import roro.stellar.manager.adb.AdbKey
+import roro.stellar.manager.adb.PreferenceAdbKeyStore
 import roro.stellar.manager.adb.AdbPairingService
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.heightIn
@@ -309,6 +311,24 @@ class MainActivity : ComponentActivity() {
     private var droidspacesSavedPath by mutableStateOf<String?>(null)
     private var pairingHelperEnabled by mutableStateOf(false)
 
+    /* RM12 Root: step list, fixed adb port ("door") and its dialog. */
+    private enum class StepState { PENDING, RUNNING, OK, FAIL }
+    private data class FlowStep(val title: String, val state: StepState, val detail: String = "")
+    private val stepTitles = listOf(
+        "Check phone and system version",
+        "Connect to the phone",
+        "Check the root manager app",
+        "Run the root",
+        "Confirm root works"
+    )
+    private val steps = mutableStateListOf<FlowStep>()
+    private var doorOpen by mutableStateOf(false)
+    private var doorDialogVisible by mutableStateOf(false)
+    private var doorBusy by mutableStateOf(false)
+    private var doorMessage by mutableStateOf<String?>(null)
+    private var doorConnectRunning = false
+    private var autoRun = false
+
     /* UI-only state hoisted for the COUI top bar / dialogs. */
     private var aboutPage by mutableStateOf(AboutPage.HOME)
     private var aboutLicense by mutableStateOf<LicenseItem?>(null)
@@ -347,7 +367,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         pairingHelperEnabled = isPairingAccessibilityEnabled()
-        if (BuildConfig.VERSION_NAME.contains("exp", ignoreCase = true)) return
+        tryDoorConnect()
+        if (true) return // RM12 Root: no automatic check against the upstream project's releases
         if (updateCheckedThisForeground) return
         updateCheckedThisForeground = true
         if (updateDialogVisible || updateDownloading) return
@@ -472,7 +493,9 @@ class MainActivity : ComponentActivity() {
             addLog("Auto root on boot: starting")
         }
         StellarSettings.init(this)
+        resetSteps()
         requestShellBinder()
+        tryDoorConnect()
         if (WirelessAdb.connected || PrivService.pick() != null) {
             ShellSupervisorService.start(this)
         }
@@ -580,7 +603,7 @@ class MainActivity : ComponentActivity() {
                     tab == AppTab.ABOUT && aboutPage == AboutPage.LICENSES ->
                         AppTopBar(stringResource(R.string.licenses), onBack = { aboutPage = AboutPage.HOME })
                     else -> AppTopBar(
-                        title = if (tab == AppTab.HOME) "Shark-en" else stringResource(tab.labelRes),
+                        title = if (tab == AppTab.HOME) "RM12 Root" else stringResource(tab.labelRes),
                         large = tab == AppTab.HOME,
                         actions = if (tab == AppTab.LOGS) {
                             {
@@ -650,6 +673,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         UpdateDialog()
+        DoorDialog()
         DroidspacesDialog()
         LicenseDetailDialog()
 
@@ -1266,6 +1290,12 @@ class MainActivity : ComponentActivity() {
             }
             item {
                 PrimaryActionCard()
+            }
+            item {
+                StepsCard()
+            }
+            item {
+                DoorCard()
             }
             item {
                 HomeEntriesCard()
@@ -2379,6 +2409,220 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /* ===== RM12 Root additions ===== */
+
+    private fun resetSteps() {
+        steps.clear()
+        stepTitles.forEach { steps.add(FlowStep(it, StepState.PENDING)) }
+    }
+
+    private fun setStep(index: Int, state: StepState, detail: String = "") {
+        runOnUiThread {
+            if (index in steps.indices) steps[index] = steps[index].copy(state = state, detail = detail)
+        }
+    }
+
+    private fun backendPlain(): String = when {
+        WirelessAdb.connected && WirelessAdb.port == DOOR_PORT -> "Connected through the door"
+        WirelessAdb.connected -> "Connected through Wireless debugging"
+        PrivService.pick() != null -> "Connected through ${PrivService.pick()?.label}"
+        else -> "Not connected"
+    }
+
+    /**
+     * Tries the fixed adb port on loopback. After a restart adbd can need a
+     * while, so an auto-root start keeps trying for about a minute.
+     */
+    private fun tryDoorConnect() {
+        if (WirelessAdb.connected || doorConnectRunning) return
+        doorConnectRunning = true
+        val tries = if (autoRootRequested) 30 else 2
+        lifecycleScope.launch(Dispatchers.IO) {
+            var ok = false
+            for (i in 0 until tries) {
+                if (WirelessAdb.connected) { ok = true; break }
+                ok = WirelessAdb.connect(applicationContext, "127.0.0.1", DOOR_PORT)
+                if (ok) break
+                delay(2000)
+            }
+            doorConnectRunning = false
+            withContext(Dispatchers.Main) {
+                if (ok) {
+                    if (!doorOpen) addLog("Connected through the door (port $DOOR_PORT)")
+                    doorOpen = true
+                    binderReady = true
+                    authorized = true
+                    refreshKsuAsync()
+                    maybeStartAutoRoot()
+                } else if (autoRootRequested) {
+                    addLog("Auto root: the door did not answer")
+                    getSharedPreferences("pyb110", MODE_PRIVATE).edit()
+                        .putBoolean(AutoRootBootReceiver.KEY_RUNNING, false).apply()
+                }
+            }
+        }
+    }
+
+    private fun readDoorProp(): Boolean = runCatching {
+        val p = PrivService.newProcess(arrayOf("sh", "-c", "getprop persist.adb.tcp.port"), shizukuEnv(), "/")
+        val out = p.getInputStream().bufferedReader().readText().trim()
+        p.waitFor()
+        out == DOOR_PORT.toString()
+    }.getOrDefault(false)
+
+    /** Opens or closes the door. Needs root, so it only works while rooted. */
+    private fun setDoor(open: Boolean) {
+        if (doorBusy) return
+        doorBusy = true
+        doorMessage = null
+        lifecycleScope.launch(Dispatchers.IO) {
+            val script = if (open) {
+                StellarSettings.init(applicationContext)
+                val pub = runCatching {
+                    String(
+                        AdbKey(PreferenceAdbKeyStore(StellarSettings.getPreferences()), "stellar").adbPublicKey,
+                        Charsets.UTF_8
+                    ).trim('\u0000', ' ', '\n')
+                }.getOrDefault("")
+                val keyPart = if (pub.isNotEmpty() && !pub.contains('\''))
+                    "K=/data/misc/adb/adb_keys; touch \$K; grep -qF '${pub.substringBefore(' ')}' \$K || echo '$pub' >> \$K; " +
+                        "chown system:shell \$K; chmod 640 \$K; restorecon \$K; "
+                else ""
+                keyPart + "setprop persist.adb.tcp.port $DOOR_PORT && [ \"\$(getprop persist.adb.tcp.port)\" = $DOOR_PORT ]"
+            } else {
+                "setprop persist.adb.tcp.port '' && [ -z \"\$(getprop persist.adb.tcp.port)\" ]"
+            }
+            val (rc, out) = runRootCommand(script, 10)
+            withContext(Dispatchers.Main) {
+                doorBusy = false
+                if (rc == 0) {
+                    doorOpen = open
+                    getSharedPreferences("pyb110", MODE_PRIVATE).edit().putBoolean("door_asked", true).apply()
+                    if (!open && autoRootOnBoot) updateAutoRootOnBoot(false)
+                    doorMessage = if (open) "The door is open. It is used from the next restart on."
+                    else "The door is closed. It stays closed from the next restart on."
+                    addLog(if (open) "Door: opened (fixed adb port $DOOR_PORT, kept after restarts)" else "Door: closed")
+                } else {
+                    doorMessage = "Could not change the door. The phone must be rooted first, and this app must be allowed in the root manager."
+                    addLog("Door change failed rc=$rc $out")
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun StepsCard() {
+        val colors = CouiPageDefaults.themeColors()
+        Group {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(
+                    text = "Steps",
+                    kind = CouiTextKind.SectionTitle,
+                    color = colors.title,
+                    textAlign = TextAlign.Start
+                )
+                steps.forEachIndexed { i, st ->
+                    Spacer(Modifier.height(8.dp))
+                    val mark = when (st.state) {
+                        StepState.PENDING -> "○"
+                        StepState.RUNNING -> "…"
+                        StepState.OK -> "✓"
+                        StepState.FAIL -> "✗"
+                    }
+                    val tint = when (st.state) {
+                        StepState.OK -> Color(0xFF36D167)
+                        StepState.FAIL -> Color(0xFFD32F2F)
+                        else -> colors.title
+                    }
+                    Text(
+                        text = "$mark  ${i + 1}. ${st.title}",
+                        kind = CouiTextKind.Body,
+                        color = tint,
+                        textAlign = TextAlign.Start
+                    )
+                    if (st.detail.isNotEmpty()) {
+                        Text(
+                            text = "      ${st.detail}",
+                            kind = CouiTextKind.Description,
+                            color = colors.title,
+                            textAlign = TextAlign.Start
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun DoorCard() {
+        val colors = CouiPageDefaults.themeColors()
+        Group {
+            SettingSwitchItem(
+                icon = Icons.Filled.Tune,
+                title = "Keep the door open",
+                checked = doorOpen,
+                onCheckedChange = { if (it) doorDialogVisible = true else setDoor(false) }
+            )
+            Divider(startIndent = itemDividerIndent(), color = colors.divider)
+            SettingSwitchItem(
+                icon = Icons.Filled.PowerSettingsNew,
+                title = "Auto root after restart",
+                checked = autoRootOnBoot,
+                onCheckedChange = {
+                    if (it && !doorOpen) {
+                        doorMessage = "Auto root needs the door. Turn on \"Keep the door open\" first."
+                    } else updateAutoRootOnBoot(it)
+                }
+            )
+            doorMessage?.let {
+                Text(
+                    text = it,
+                    kind = CouiTextKind.Description,
+                    color = colors.title,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun DoorDialog() {
+        if (!doorDialogVisible) return
+        val scheme = CouiTheme.colorScheme
+        Dialog(
+            onDismissRequest = { doorDialogVisible = false },
+            title = "Keep the door open?",
+            confirmAction = CouiDialogAction(
+                text = "Yes, keep it open",
+                onClick = {
+                    doorDialogVisible = false
+                    setDoor(true)
+                }
+            ),
+            dismissAction = CouiDialogAction(
+                text = "No",
+                onClick = {
+                    doorDialogVisible = false
+                    getSharedPreferences("pyb110", MODE_PRIVATE).edit().putBoolean("door_asked", true).apply()
+                }
+            )
+        ) {
+            Column {
+                Spacer(Modifier.height(12.dp))
+                DialogBody(
+                    "The door is a fixed debugging connection that this app uses to root the phone.\n\n" +
+                        "YES (recommended): the door stays open for good, also after restarts. " +
+                        "The app can then root again by itself, with no Wi-Fi, no pairing and no Wireless debugging. " +
+                        "The door is also reachable from any Wi-Fi network the phone joins, but only devices holding a trusted key can use it.\n\n" +
+                        "NO: nothing stays open. After every restart you turn on Wireless debugging and root from this app again.\n\n" +
+                        "You can change this at any time on the main screen while the phone is rooted."
+                )
+            }
+        }
+    }
+
     private fun addLog(line: String) {
         Log.i("PYB110", line)
         val stamped = "${timeFmt.format(java.util.Date())}  $line"
@@ -2406,6 +2650,7 @@ class MainActivity : ComponentActivity() {
         if (busy) return
         if (!binderReady || !authorized) return
         autoRootRequested = false
+        autoRun = true
         addLog("Auto root on boot: running")
         runFlow()
     }
@@ -2761,6 +3006,9 @@ class MainActivity : ComponentActivity() {
 
     private fun runFlow() {
         busy = true
+        resetSteps()
+        val wasAuto = autoRun
+        autoRun = false
         val softReboot = softRebootAfter
         val startedAt = System.currentTimeMillis()
         HistoryStore.start(applicationContext, manager.fullLabel, exploit.fullLabel, kernelVersion, deviceModel)
@@ -2768,7 +3016,9 @@ class MainActivity : ComponentActivity() {
             var success = false
             var exit = -1
             try {
+                setStep(0, StepState.RUNNING)
                 if (exploit == ExploitKind.UNSUPPORTED) {
+                    setStep(0, StepState.FAIL, "This system version is not supported: $kernelVersion")
                     withContext(Dispatchers.Main) {
                         android.widget.Toast.makeText(
                             applicationContext,
@@ -2778,20 +3028,28 @@ class MainActivity : ComponentActivity() {
                     }
                     return@launch
                 }
+                setStep(0, StepState.OK, deviceModel)
+                setStep(1, StepState.RUNNING)
                 if (PrivService.pick() == null) {
+                    setStep(1, StepState.FAIL, "No connection. Use First-time setup (Wireless debugging) once.")
                     addLog("No privileged backend (Stellar/Shizuku) running")
                     return@launch
                 }
                 val (alreadyActive, _) = readDeviceState()
+                setStep(1, StepState.OK, backendPlain())
+                setStep(2, StepState.RUNNING)
                 val ksudPreflight = PrivService.newProcess(
                     arrayOf("sh", "-c",
                         "[ -n \"$(pm path '${manager.pkg}' 2>/dev/null)\" ] || [ -x /data/adb/ksu/bin/ksud ] || [ -x /data/adb/ksud ]"),
                     shizukuEnv(), "/"
                 ).waitFor()
                 if (ksudPreflight != 0) {
+                    setStep(2, StepState.FAIL, "Install the ${manager.fullLabel} app first.")
                     addLog("Manager not installed: ${manager.pkg}. Install the manager APK first; ksud is executed from its APK, no bundled copy.")
                     return@launch
                 }
+                setStep(2, StepState.OK, manager.fullLabel)
+                setStep(3, StepState.RUNNING, if (alreadyActive) "Root was already active; checking again" else "This can take up to a minute")
                 val nativeDir = applicationInfo.nativeLibraryDir
                 addLog("Starting ${exploit.fullLabel}")
                 val cmd = when (exploit) {
@@ -2852,9 +3110,17 @@ class MainActivity : ComponentActivity() {
                 addLog("exploit exit=$rc")
                 val (active, se) = readDeviceState()
                 success = rc == 0 && active
+                setStep(3, if (rc == 0) StepState.OK else StepState.FAIL, if (rc == 0) "" else "The root tool stopped with code $rc. See the Logs tab.")
+                setStep(4, if (active) StepState.OK else StepState.FAIL, if (active) "The phone is rooted until the next restart" else "Root did not come up")
+                val doorNow = if (active) readDoorProp() else doorOpen
                 withContext(Dispatchers.Main) {
                     ksuActive = active
                     selinuxText = se
+                    if (active) {
+                        doorOpen = doorNow
+                        val asked = getSharedPreferences("pyb110", MODE_PRIVATE).getBoolean("door_asked", false)
+                        if (!doorNow && !asked && !wasAuto) doorDialogVisible = true
+                    }
                 }
                 addLog(if (active) "KernelSU module loaded" else "KernelSU module not loaded")
                 if (active) {
@@ -2892,8 +3158,11 @@ class MainActivity : ComponentActivity() {
                         }
                     }.apply { isDaemon = true }.start()
                 }
-                if (rc == 0 && active && !softReboot) {
+                if (rc == 0 && active && !softReboot && !wasAuto && !doorDialogVisible) {
                     withContext(Dispatchers.Main) { launchManager() }
+                }
+                if (wasAuto) {
+                    withContext(Dispatchers.Main) { runCatching { moveTaskToBack(true) } }
                 }
                 if (softReboot && rc == 0 && active) {
                     val delayMin = softRebootDelayMin
@@ -3136,6 +3405,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val REQ_SHIZUKU = 1001
+        private const val DOOR_PORT = 5555
         private val PROFILE_BY_RELEASE: Map<String, ExploitKind> = mapOf(
             "6.18.21-android17-5-gf957accaf563-ab15926176-4k" to ExploitKind.CVE61821,
             "6.18.21-android17-5-g7fcbffcad3e1-ab16353812-4k" to ExploitKind.CVE61821,
