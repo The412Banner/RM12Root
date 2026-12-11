@@ -1339,7 +1339,7 @@ class MainActivity : ComponentActivity() {
     private fun StatusCard(granted: Boolean) {
         val dark = CouiTheme.isDark
         val colors = CouiPageDefaults.themeColors(dark)
-        val backendName = if (WirelessAdb.connected && WirelessAdb.port == DOOR_PORT) "Door" else PrivService.pick()?.label ?: "Phone"
+        val backendName = if (WirelessAdb.connected && WirelessAdb.port == DOOR_PORT) "door" else PrivService.pick()?.label ?: "none yet"
         val green = if (dark) Color(0xFF1A3825) else Color(0xFFDFFAE4)
         val greenTint = Color(0xFF36D167)
         Group(colors = colors.copy(card = if (granted) green else colors.card)) {
@@ -2814,15 +2814,31 @@ class MainActivity : ComponentActivity() {
                 .putBoolean(AutoRootBootReceiver.KEY_RUNNING, false).apply()
         }
         addLog("Auto root on boot: ${if (value) "on" else "off"}")
-        if (value && !Settings.canDrawOverlays(this)) {
-            addLog("Allow \"Display over other apps\" so the root flow can start after boot")
-            runCatching {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName")
-                    )
-                )
+        // RM12 Root: the boot trigger is this app's accessibility helper (the
+        // phone blocks normal boot start-up). Switch it on or off through the
+        // connection, so the user has nothing to do in Settings.
+        lifecycleScope.launch(Dispatchers.IO) {
+            val c = "$packageName/com.shark.kty.PairingAccessibilityService"
+            val script = if (value)
+                "C='$c'; E=\$(settings get secure enabled_accessibility_services); " +
+                    "case \"\$E\" in *\"\$C\"*) ;; null|'') settings put secure enabled_accessibility_services \"\$C\";; " +
+                    "*) settings put secure enabled_accessibility_services \"\$E:\$C\";; esac; " +
+                    "settings put secure accessibility_enabled 1; settings get secure enabled_accessibility_services | grep -qF \"\$C\""
+            else
+                "C='$c'; E=\$(settings get secure enabled_accessibility_services); " +
+                    "N=\$(echo \"\$E\" | tr ':' '\\n' | grep -vxF \"\$C\" | grep -vx null | paste -sd: -); " +
+                    "settings put secure enabled_accessibility_services \"\$N\"; true"
+            val rc = runCatching {
+                PrivService.newProcess(arrayOf("sh", "-c", script), shizukuEnv(), "/").waitFor()
+            }.getOrDefault(-1)
+            withContext(Dispatchers.Main) {
+                if (value && rc != 0) {
+                    doorMessage = "Could not switch on the start-up helper. Connect first, then try again."
+                    addLog("Auto root helper enable failed rc=$rc")
+                } else {
+                    doorMessage = if (value) "Auto root is on. After a restart the phone roots itself in about a minute." else null
+                }
+                pairingHelperEnabled = isPairingAccessibilityEnabled()
             }
         }
     }

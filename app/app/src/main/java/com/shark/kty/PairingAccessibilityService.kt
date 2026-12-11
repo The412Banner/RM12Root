@@ -22,6 +22,37 @@ class PairingAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         Log.i(TAG, "accessibility connected")
+        maybeAutoRootAfterBoot()
+    }
+
+    /**
+     * RM12 Root: REDMAGIC OS drops BOOT_COMPLETED for third-party apps
+     * ("autolaunch policy"), but the system still binds enabled accessibility
+     * services after a restart. Use that as the boot trigger for auto root.
+     */
+    private fun maybeAutoRootAfterBoot() {
+        runCatching {
+            val prefs = getSharedPreferences("pyb110", MODE_PRIVATE)
+            if (!prefs.getBoolean(AutoRootBootReceiver.KEY_ENABLED, false)) return
+            if (android.os.SystemClock.elapsedRealtime() > 5 * 60_000L) return
+            val boot = android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+            if (boot != -1 && prefs.getInt("auto_root_boot_count", -2) == boot) return
+            prefs.edit().putInt("auto_root_boot_count", boot).apply()
+            if (prefs.getBoolean(AutoRootBootReceiver.KEY_RUNNING, false)) {
+                prefs.edit()
+                    .putBoolean(AutoRootBootReceiver.KEY_ENABLED, false)
+                    .putBoolean(AutoRootBootReceiver.KEY_RUNNING, false)
+                    .apply()
+                Log.w(TAG, "Previous auto root attempt did not finish; disabled")
+                return
+            }
+            prefs.edit().putBoolean(AutoRootBootReceiver.KEY_RUNNING, true).apply()
+            val launch = android.content.Intent(this, MainActivity::class.java).apply {
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                putExtra(AutoRootBootReceiver.EXTRA_AUTO_ROOT, true)
+            }
+            startActivity(launch)
+        }.onFailure { Log.w(TAG, "auto root start failed: $it") }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
