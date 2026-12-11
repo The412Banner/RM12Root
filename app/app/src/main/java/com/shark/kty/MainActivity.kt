@@ -2621,8 +2621,9 @@ class MainActivity : ComponentActivity() {
             doorConnectRunning = false
             withContext(Dispatchers.Main) {
                 if (ok) {
-                    if (!doorOpen) addLog("Connected through the door (port $DOOR_PORT)")
-                    doorOpen = true
+                    val viaDoor = WirelessAdb.port == DOOR_PORT
+                    if (viaDoor && !doorOpen) addLog("Connected through the door (port $DOOR_PORT)")
+                    doorOpen = viaDoor
                     binderReady = true
                     authorized = true
                     refreshKsuAsync()
@@ -2800,7 +2801,7 @@ class MainActivity : ComponentActivity() {
                 icon = Icons.Filled.Tune,
                 title = "Keep the door open",
                 checked = doorOpen,
-                onCheckedChange = { if (it) doorDialogVisible = true else setDoor(false) }
+                onCheckedChange = { if (!ksuActive) doorMessage = "Root the phone first." else if (it) doorDialogVisible = true else setDoor(false) }
             )
             Divider(startIndent = itemDividerIndent(), color = colors.divider)
             SettingSwitchItem(
@@ -2944,6 +2945,11 @@ class MainActivity : ComponentActivity() {
 
     private fun startWirelessAdbPairing() {
         StellarSettings.init(this)
+        if (!isPairingAccessibilityEnabled()) {
+            addLog("Pairing helper is not enabled")
+            helperDialogVisible = true
+            return
+        }
         val wanted = mutableListOf<String>()
         if (Build.VERSION.SDK_INT >= 33) {
             wanted.add(Manifest.permission.POST_NOTIFICATIONS)
@@ -2981,11 +2987,6 @@ class MainActivity : ComponentActivity() {
                 }
                 .setNegativeButton(R.string.accessibility_prompt_skip, null)
                 .show()
-            return
-        }
-        if (!isPairingAccessibilityEnabled()) {
-            addLog("Pairing helper is not enabled")
-            helperDialogVisible = true
             return
         }
         addLog("Wireless ADB pairing: searching for the pairing service…")
@@ -3504,8 +3505,14 @@ class MainActivity : ComponentActivity() {
                         }
                     }.apply { isDaemon = true }.start()
                 }
-                if (false) {
-                    withContext(Dispatchers.Main) { launchManager() }
+                if (rc == 0 && active && !wasAuto) {
+                    // The root tool opens the root manager by itself: come back to this app.
+                    runCatching {
+                        PrivService.newProcess(
+                            arrayOf("sh", "-c", "sleep 1; am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $packageName/com.shark.kty.MainActivity; sleep 2; am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $packageName/com.shark.kty.MainActivity"),
+                            shizukuEnv(), "/"
+                        )
+                    }
                 }
                 if (wasAuto) {
                     withContext(Dispatchers.Main) {
