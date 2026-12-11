@@ -4,6 +4,16 @@ RM12 Root is a one-tap temporary root app for the REDMAGIC 12 Pro. It roots the 
 
 It is a simplified fork of [Shark-en](https://github.com/kpgc10kai/Shark-en) by [kpgc10kai](https://github.com/kpgc10kai) and its contributors. All of the actual root work is theirs; this fork only makes it easier to use on one phone.
 
+## Screenshots
+
+<p>
+  <img src="docs/screenshots/rm12-1-start.png" width="19%" alt="Start screen">
+  <img src="docs/screenshots/rm12-2-helper.png" width="19%" alt="Helper switch question">
+  <img src="docs/screenshots/rm12-3-running.png" width="19%" alt="Root running">
+  <img src="docs/screenshots/rm12-4-door.png" width="19%" alt="Keep the door open question">
+  <img src="docs/screenshots/rm12-5-rooted.png" width="19%" alt="Rooted">
+</p>
+
 ## Supported phone
 
 Only this exact phone and system version. Anything else will not work.
