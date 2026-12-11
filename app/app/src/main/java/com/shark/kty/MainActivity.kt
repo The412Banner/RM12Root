@@ -2530,6 +2530,7 @@ class MainActivity : ComponentActivity() {
             withContext(Dispatchers.Main) {
                 if (file == null) {
                     addLog("Could not unpack the bundled KernelSU")
+                    Toast.makeText(this@MainActivity, "Could not unpack the built-in KernelSU", Toast.LENGTH_LONG).show()
                 } else if (!installApk(file)) {
                     addLog("Allow installs from RM12 Root, then tap Install KernelSU again")
                     managerDialogVisible = true
