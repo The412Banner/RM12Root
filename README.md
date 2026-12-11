@@ -38,7 +38,7 @@ Only this exact phone and system version. Anything else will not work.
 1. Turn on Developer options (Settings > About phone > tap Build number seven times).
 2. Install the APK from [Releases](https://github.com/The412Banner/RM12Root/releases) and open it.
 3. Tap **One-click root**. The first time, the app asks you to switch on its helper once. After that the helper turns on Wireless debugging, pairs, installs the bundled KernelSU and roots the phone. It takes about half a minute.
-4. When asked, say yes to **keeping the door open** if you want the phone rooted again after every restart without doing anything. It is safe to say yes: the door only lets in this app (see "Is the door safe?" below).
+4. When asked, say yes to **keeping the door open** if you want the phone rooted again after every restart without doing anything. It is safe to say yes: the door only lets in this app (see "Is the door safe?" below). With the door open you do not need Wireless debugging any more: you can switch it off, and every future root after a restart goes through the door.
 
 ## What this fork adds
 
