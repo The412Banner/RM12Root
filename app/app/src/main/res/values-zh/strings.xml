@@ -145,7 +145,7 @@
     <string name="fl_battery_light">电池灯</string>
     <string name="fl_effect">效果</string>
     <string name="fl_color">颜色</string>
-    <string name="fl_rpm">%1$d 转/分</string>
+    <string name="fl_rpm">%1$,d 转/分</string>
     <string name="fl_guard_hot">温度过高，风扇将运行至降温</string>
     <string name="fl_need_root">请先获取 Root</string>
     <string name="fl_steady">常亮</string>
@@ -167,4 +167,5 @@
     <string name="fl_mix">混色 %1$d</string>
     <string name="fl_random">随机</string>
     <string name="fl_random_mix">随机混色</string>
+    <string name="fl_speed">风扇转速</string>
 </resources>

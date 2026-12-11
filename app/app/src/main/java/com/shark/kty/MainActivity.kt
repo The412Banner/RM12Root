@@ -89,6 +89,7 @@ import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Toys
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -132,7 +133,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -1818,6 +1821,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private suspend fun refreshFanLive() {
+        val st = fanState ?: return refreshFanLights()
+        val (rc, out) = withContext(Dispatchers.IO) { runRootCommand(FanLights.liveScript(), 6) }
+        if (rc == 0) fanState = FanLights.applyLive(fanState ?: st, out)
+    }
+
     private fun fanLightsAction(label: String, script: String?) {
         if (script == null) {
             addLog("Fan & lights: $label skipped (setting not found)")
@@ -1847,9 +1856,15 @@ class MainActivity : ComponentActivity() {
     private fun FanLightsScreen(inner: PaddingValues) {
         val colors = CouiPageDefaults.themeColors()
         LaunchedEffect(showFanLights) {
-            while (showFanLights) {
-                refreshFanLights()
-                delay(3000)
+            if (!showFanLights) return@LaunchedEffect
+            // Only while the app is on screen; a full read now and then, the speed every 2 s.
+            this@MainActivity.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                var n = 0
+                while (true) {
+                    if (n % 10 == 0) refreshFanLights() else refreshFanLive()
+                    n++
+                    delay(2000)
+                }
             }
         }
         val st = fanState
@@ -1877,13 +1892,22 @@ class MainActivity : ComponentActivity() {
                         SettingItem(
                             icon = Icons.Filled.Toys,
                             title = stringResource(R.string.fl_fan),
-                            summary = when {
-                                st.fanForcedOff && st.guardHot -> stringResource(R.string.fl_guard_hot)
-                                st.fanRpm != null -> stringResource(R.string.fl_rpm, st.fanRpm)
-                                else -> null
-                            },
+                            summary = if (st.fanForcedOff && st.guardHot) stringResource(R.string.fl_guard_hot) else null,
                             onClick = { setFanOn(!fanOn) },
                             trailing = { Switch(checked = fanOn, onCheckedChange = null, onDragCheckedChange = null) }
+                        )
+                        Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                        SettingItem(
+                            icon = Icons.Filled.Speed,
+                            title = stringResource(R.string.fl_speed),
+                            trailing = {
+                                Text(
+                                    text = st.fanRpm?.let { stringResource(R.string.fl_rpm, it) } ?: "–",
+                                    kind = CouiTextKind.PreferenceValue,
+                                    color = colors.summary,
+                                    maxLines = 1
+                                )
+                            }
                         )
                     }
                 }

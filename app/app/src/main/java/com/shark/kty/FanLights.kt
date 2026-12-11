@@ -86,6 +86,24 @@ object FanLights {
         append("echo \"SCN=$(settings get global lighting_scene_config_json | base64 | tr -d '\\n')\"")
     }
 
+    /** Cheap read for the live readout: sysfs only, no settings calls. */
+    fun liveScript(): String =
+        "echo \"RPM=$(cat $FAN/fan_speed_count 2>/dev/null)\"; echo \"GST=$(cat $STATE 2>/dev/null)\""
+
+    fun applyLive(st: State, out: String): State {
+        val map = out.lineSequence().mapNotNull { line ->
+            val i = line.indexOf('=')
+            if (i <= 0) null else line.substring(0, i).trim() to line.substring(i + 1).trim()
+        }.toMap()
+        if (!map.containsKey("RPM")) return st
+        val gst = map["GST"].orEmpty().split(' ')
+        return st.copy(
+            fanRpm = map["RPM"]?.toIntOrNull(),
+            guardHot = gst.getOrNull(1) == "1",
+            caseMilliC = gst.getOrNull(0)?.toIntOrNull()
+        )
+    }
+
     fun parse(out: String, fanOffPref: Boolean): State? {
         val map = out.lineSequence().mapNotNull { line ->
             val i = line.indexOf('=')

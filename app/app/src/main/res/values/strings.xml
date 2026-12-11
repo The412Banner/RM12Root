@@ -180,7 +180,7 @@
     <string name="fl_battery_light">Battery light</string>
     <string name="fl_effect">Effect</string>
     <string name="fl_color">Color</string>
-    <string name="fl_rpm">%1$d rpm</string>
+    <string name="fl_rpm">%1$,d rpm</string>
     <string name="fl_guard_hot">Too warm, fan on until it cools</string>
     <string name="fl_need_root">Root the phone first</string>
     <string name="fl_steady">Steady</string>
@@ -202,4 +202,5 @@
     <string name="fl_mix">Mix %1$d</string>
     <string name="fl_random">Random</string>
     <string name="fl_random_mix">Random mix</string>
+    <string name="fl_speed">Fan speed</string>
 </resources>
