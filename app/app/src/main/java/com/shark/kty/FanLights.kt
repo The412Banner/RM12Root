@@ -248,6 +248,7 @@ object FanLights {
         #!/system/bin/sh
         D=$DIR
         F=$FAN
+        trap '' HUP
         echo ${D}${D} > ${D}D/fan_ctl.pid
         T=""
         for z in /sys/class/thermal/thermal_zone*; do
@@ -332,7 +333,11 @@ object FanLights {
             "echo '$target' > $TARGET && " +
             "[ \"$(settings get global game_fan_off_on)\" = 1 ] || settings put global game_fan_off_on 1; " +
             "if [ -f $PID ] && grep -q fan_ctl /proc/$(cat $PID)/cmdline 2>/dev/null; then echo running; " +
-            "else (setsid sh $SCRIPT </dev/null >/dev/null 2>&1 &); echo started; fi"
+            "else rm -f $PID; (setsid sh $SCRIPT </dev/null >/dev/null 2>&1 &); " +
+            // Wait until the loop is in its own session: the app's adb shell is torn down
+            // (process group killed) as soon as this command returns.
+            "i=0; while [ ${'$'}i -lt 40 ] && [ ! -f $PID ]; do sleep 0.1; i=${'$'}((i + 1)); done; " +
+            "if [ -f $PID ]; then echo started; else echo start-failed; fi; fi"
     }
 
     /** Gives the fan back to Red Magic; the loop restores level 4 and exits. */

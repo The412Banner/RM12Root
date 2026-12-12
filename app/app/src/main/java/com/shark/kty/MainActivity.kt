@@ -1905,7 +1905,7 @@ class MainActivity : ComponentActivity() {
                     maxLines = 1
                 )
             }
-            Box(modifier = Modifier.padding(top = 8.dp)) { slider() }
+            Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { slider() }
         }
     }
 
@@ -1985,6 +1985,7 @@ class MainActivity : ComponentActivity() {
                             enabled = fanOn && !custom
                         ) {
                             Slider(
+                                modifier = Modifier.fillMaxWidth(),
                                 value = notchDrag ?: notchNow.toFloat(),
                                 onValueChange = { notchDrag = it },
                                 valueRange = 0f..5f,
@@ -2019,6 +2020,7 @@ class MainActivity : ComponentActivity() {
                                 enabled = fanOn
                             ) {
                                 Slider(
+                                    modifier = Modifier.fillMaxWidth(),
                                     value = pwmDrag ?: c.pwm.toFloat(),
                                     onValueChange = { pwmDrag = (it / 5f).roundToInt() * 5f },
                                     valueRange = FanLights.PWM_MIN.toFloat()..FanLights.PWM_MAX.toFloat(),
