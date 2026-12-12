@@ -294,14 +294,19 @@ object FanLights {
               level) en 1; lvl ${D}V; Z=0 ;;
               pwm)
                 en 1
-                if [ "${D}A" != "${D}V" ] || [ "${D}(cur)" != 4 ]; then
-                  [ "${D}(cur)" = 4 ] || echo 4 > ${D}F/fan_speed_level
+                c=${D}(cur)
+                r=${D}(cat ${D}F/fan_speed_count 2>/dev/null)
+                if [ "${D}A" = "${D}V" ] && { [ "${D}c" = 0 ] || [ "${D}r" = 0 ]; }; then
+                  # Our custom speed is on but the driver stopped the fan (its rpm check drops to level 0).
+                  Z=${D}((Z + 1))
+                elif [ "${D}A" != "${D}V" ] || [ "${D}c" != 4 ]; then
+                  [ "${D}c" = 4 ] || echo 4 > ${D}F/fan_speed_level
                   echo ${D}V > ${D}F/fan_speed_pwm
                   A=${D}V; Z=0
+                else
+                  Z=0
                 fi
-                r=${D}(cat ${D}F/fan_speed_count 2>/dev/null)
-                if [ "${D}r" = 0 ]; then Z=${D}((Z + 1)); else Z=0; fi
-                if [ ${D}Z -ge 3 ]; then
+                if [ ${D}Z -ge 2 ]; then
                   if [ ${D}V -lt 35 ]; then L=1; elif [ ${D}V -lt 55 ]; then L=2; elif [ ${D}V -lt 75 ]; then L=3; elif [ ${D}V -lt 95 ]; then L=4; else L=5; fi
                   echo "level ${D}L" > ${D}D/fan_target
                   FB=1; Z=0; LT="level ${D}L"
