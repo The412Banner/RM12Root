@@ -13,6 +13,9 @@ It is a simplified fork of [Shark-en](https://github.com/kpgc10kai/Shark-en) by 
   <img src="docs/screenshots/rm12-4-door.png" width="19%" alt="Keep the door open question">
   <img src="docs/screenshots/rm12-5-rooted.png" width="19%" alt="Rooted">
 </p>
+<p>
+  <img src="docs/screenshots/rm12-6-fan-lights.png" width="19%" alt="Fan & lights page">
+</p>
 
 ## Supported phone
 
@@ -48,6 +51,19 @@ Only this exact phone and system version. Anything else will not work.
 - Auto root after restart: once the screen is unlocked, the phone roots itself in about 15 seconds.
 - "Block system updates" switch: turns off the REDMAGIC updater apps (`com.zte.zdm`, `com.zte.zdmdaemon`) and stops the update service, until you switch it back.
 - A plain step list that shows what is happening, a history of past runs, and no upstream update check.
+- "Fan & lights" page (needs root, see below).
+
+## Fan & lights
+
+Open it from the main screen. It needs the phone to be rooted.
+
+- **Fan**: on or off. With the fan off, the fan light and battery light can stay on. If the phone's case reaches 45 °C, the fan turns itself back on until the case is down to 40 °C.
+- **Fan speed**: the real speed of the fan, measured by the phone, updated every 2 seconds.
+- **Speed**: Auto (REDMAGIC decides, as normal) or one of the fan's 5 steps, about 5,000 / 9,800 / 14,000 / 17,900 / 21,500 rpm.
+- **Custom speed**: any speed from 20 % to 100 % in 5 % steps (about 4,500 to 21,300 rpm). If a custom speed makes the fan driver stop the fan, the app moves to the nearest step by itself.
+- **Fan light** and **Battery light**: on or off, effect and colour each. These use REDMAGIC's own light settings, so they stay in step with the Light Strip settings page.
+
+Your fan choice is set again by itself after each restart, once the app has rooted the phone. Choose Auto to give the fan back to REDMAGIC.
 
 **Wireless debugging is only needed once.** The first setup uses it to get in. After the door is open, the app reaches the phone through the door alone, so you can switch Wireless debugging off and it will still root after every restart, even with Wi-Fi off. You only need Wireless debugging again if you close the door and want to set it up again after a restart.
 
