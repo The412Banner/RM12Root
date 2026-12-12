@@ -1865,7 +1865,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun setFanChoice(c: FanLights.FanChoice) {
+    private fun applyFanChoice(c: FanLights.FanChoice) {
         fanChoice = c
         FanLights.saveChoice(this, c)
         fanLightsAction("fan ${FanLights.target(c) ?: "auto"}", FanLights.applyScript(c))
@@ -1958,7 +1958,7 @@ class MainActivity : ComponentActivity() {
                                 st.fallback && c.mode == "level" -> stringResource(R.string.fl_fallback, c.level)
                                 else -> null
                             },
-                            onClick = { setFanChoice(c.copy(off = fanOn)) },
+                            onClick = { applyFanChoice(c.copy(off = fanOn)) },
                             trailing = { Switch(checked = fanOn, onCheckedChange = null, onDragCheckedChange = null) }
                         )
                         Divider(startIndent = itemDividerIndent(), color = colors.divider)
@@ -1994,7 +1994,7 @@ class MainActivity : ComponentActivity() {
                                 onValueChangeFinished = {
                                     val n = (notchDrag ?: notchNow.toFloat()).roundToInt().coerceIn(0, 5)
                                     notchDrag = null
-                                    setFanChoice(
+                                    applyFanChoice(
                                         if (n == 0) c.copy(mode = "auto", notchMode = "auto")
                                         else c.copy(mode = "level", level = n, notchMode = "level")
                                     )
@@ -2007,7 +2007,7 @@ class MainActivity : ComponentActivity() {
                             title = stringResource(R.string.fl_custom),
                             checked = custom,
                             onCheckedChange = { on ->
-                                setFanChoice(if (on) c.copy(mode = "pwm") else c.copy(mode = c.notchMode))
+                                applyFanChoice(if (on) c.copy(mode = "pwm") else c.copy(mode = c.notchMode))
                             }
                         )
                         if (custom) {
@@ -2028,7 +2028,7 @@ class MainActivity : ComponentActivity() {
                                         val v = (pwmDrag ?: c.pwm.toFloat()).roundToInt()
                                             .coerceIn(FanLights.PWM_MIN, FanLights.PWM_MAX)
                                         pwmDrag = null
-                                        setFanChoice(c.copy(mode = "pwm", pwm = v))
+                                        applyFanChoice(c.copy(mode = "pwm", pwm = v))
                                     }
                                 )
                             }
