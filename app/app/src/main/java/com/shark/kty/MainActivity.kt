@@ -88,7 +88,9 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Toys
+import androidx.compose.material.icons.filled.Air
+import com.itos.coui.slider.Slider
+import kotlin.math.roundToInt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Palette
@@ -302,6 +304,7 @@ class MainActivity : ComponentActivity() {
     private var showExtras by mutableStateOf(false)
     private var showFanLights by mutableStateOf(false)
     private var fanState by mutableStateOf<FanLights.State?>(null)
+    private var fanChoice by mutableStateOf(FanLights.FanChoice(false, "auto", 4, 70, "auto"))
     private var fanError by mutableStateOf<String?>(null)
     private var historyEntries by mutableStateOf(listOf<HistoryEntry>())
     private var historyDetail by mutableStateOf<HistoryEntry?>(null)
@@ -1514,7 +1517,7 @@ class MainActivity : ComponentActivity() {
             ) { selectManager(it) }
             Divider(startIndent = itemDividerIndent())
             SettingItem(
-                icon = Icons.Filled.Toys,
+                icon = Icons.Filled.Air,
                 title = stringResource(R.string.fl_title),
                 onClick = { showFanLights = true },
                 trailing = { Chevron() }
@@ -1810,12 +1813,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun customFanActive() = !fanChoice.off && fanChoice.mode == "pwm"
+
+    /** The fan loop may have moved a stopped custom speed to a step; follow it. */
+    private fun followFanTarget(st: FanLights.State) {
+        if (customFanActive() && st.target.startsWith("level")) {
+            fanChoice = FanLights.adoptTarget(this, st.target)
+            addLog("Fan & lights: custom speed stopped the fan, now ${st.target}")
+        }
+    }
+
     private suspend fun refreshFanLights() {
-        val (rc, out) = withContext(Dispatchers.IO) { runRootCommand(FanLights.readScript(), 10) }
-        val parsed = if (rc == 0) FanLights.parse(out, FanLights.fanOffWanted(this)) else null
+        val (rc, out) = withContext(Dispatchers.IO) {
+            val r = runRootCommand(FanLights.readScript(), 10)
+            if (r.first == 0 && customFanActive()) {
+                // The full read takes the adjusted speed; add the real one for custom speeds.
+                val live = runRootCommand(FanLights.liveScript(true), 6)
+                if (live.first == 0) r.first to (r.second + "\n" + live.second) else r
+            } else r
+        }
+        val parsed = if (rc == 0) FanLights.parse(out) else null
         if (parsed != null) {
             fanState = parsed
             fanError = null
+            followFanTarget(parsed)
         } else {
             fanError = getString(R.string.fl_need_root)
         }
@@ -1823,8 +1844,12 @@ class MainActivity : ComponentActivity() {
 
     private suspend fun refreshFanLive() {
         val st = fanState ?: return refreshFanLights()
-        val (rc, out) = withContext(Dispatchers.IO) { runRootCommand(FanLights.liveScript(), 6) }
-        if (rc == 0) fanState = FanLights.applyLive(fanState ?: st, out)
+        val (rc, out) = withContext(Dispatchers.IO) { runRootCommand(FanLights.liveScript(customFanActive()), 6) }
+        if (rc == 0) {
+            val next = FanLights.applyLive(fanState ?: st, out)
+            fanState = next
+            followFanTarget(next)
+        }
     }
 
     private fun fanLightsAction(label: String, script: String?) {
@@ -1840,16 +1865,48 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun setFanOn(on: Boolean) {
-        FanLights.setFanOffWanted(this, !on)
-        fanState = fanState?.copy(fanForcedOff = !on)
-        fanLightsAction(if (on) "fan on" else "fan off", if (on) FanLights.fanOnScript() else FanLights.fanOffScript())
+    private fun setFanChoice(c: FanLights.FanChoice) {
+        fanChoice = c
+        FanLights.saveChoice(this, c)
+        fanLightsAction("fan ${FanLights.target(c) ?: "auto"}", FanLights.applyScript(c))
     }
+
+    private fun fanNotchLabel(n: Int): String =
+        if (n == 0) getString(R.string.fl_auto)
+        else getString(R.string.fl_step, n, FanLights.levelRpm[n] ?: 0)
 
     private fun setBatteryLight(on: Boolean, effect: String, color: String) {
         val st = fanState ?: return
         fanState = st.copy(batteryOn = on, batteryEffect = effect, batteryColor = color)
         fanLightsAction("battery light $on $effect $color", FanLights.batteryScript(st.sceneJson, on, effect, color))
+    }
+
+    @Composable
+    private fun FanSliderRow(
+        title: String,
+        value: String,
+        enabled: Boolean,
+        slider: @Composable () -> Unit
+    ) {
+        val colors = CouiPageDefaults.themeColors()
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    kind = CouiTextKind.PreferenceTitle,
+                    color = if (enabled) colors.title else colors.disabled,
+                    textAlign = TextAlign.Start,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = value,
+                    kind = CouiTextKind.PreferenceValue,
+                    color = colors.summary,
+                    maxLines = 1
+                )
+            }
+            Box(modifier = Modifier.padding(top = 8.dp)) { slider() }
+        }
     }
 
     @Composable
@@ -1866,6 +1923,9 @@ class MainActivity : ComponentActivity() {
                     delay(2000)
                 }
             }
+        }
+        LaunchedEffect(showFanLights) {
+            if (showFanLights) fanChoice = FanLights.choice(this@MainActivity)
         }
         val st = fanState
         LazyColumn(
@@ -1888,12 +1948,17 @@ class MainActivity : ComponentActivity() {
             } else {
                 item {
                     Group {
-                        val fanOn = !st.fanForcedOff
+                        val c = fanChoice
+                        val fanOn = !c.off
                         SettingItem(
-                            icon = Icons.Filled.Toys,
+                            icon = Icons.Filled.Air,
                             title = stringResource(R.string.fl_fan),
-                            summary = if (st.fanForcedOff && st.guardHot) stringResource(R.string.fl_guard_hot) else null,
-                            onClick = { setFanOn(!fanOn) },
+                            summary = when {
+                                st.guardHot -> stringResource(R.string.fl_guard_hot)
+                                st.fallback && c.mode == "level" -> stringResource(R.string.fl_fallback, c.level)
+                                else -> null
+                            },
+                            onClick = { setFanChoice(c.copy(off = fanOn)) },
                             trailing = { Switch(checked = fanOn, onCheckedChange = null, onDragCheckedChange = null) }
                         )
                         Divider(startIndent = itemDividerIndent(), color = colors.divider)
@@ -1909,6 +1974,65 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         )
+                        Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                        val custom = c.mode == "pwm"
+                        val notchNow = if (c.notchMode == "level") c.level else 0
+                        var notchDrag by remember { mutableStateOf<Float?>(null) }
+                        val notchShown = notchDrag?.roundToInt() ?: notchNow
+                        FanSliderRow(
+                            title = stringResource(R.string.fl_steps),
+                            value = fanNotchLabel(notchShown),
+                            enabled = fanOn && !custom
+                        ) {
+                            Slider(
+                                value = notchDrag ?: notchNow.toFloat(),
+                                onValueChange = { notchDrag = it },
+                                valueRange = 0f..5f,
+                                steps = 4,
+                                showTickMarks = true,
+                                enabled = fanOn && !custom,
+                                onValueChangeFinished = {
+                                    val n = (notchDrag ?: notchNow.toFloat()).roundToInt().coerceIn(0, 5)
+                                    notchDrag = null
+                                    setFanChoice(
+                                        if (n == 0) c.copy(mode = "auto", notchMode = "auto")
+                                        else c.copy(mode = "level", level = n, notchMode = "level")
+                                    )
+                                }
+                            )
+                        }
+                        Divider(startIndent = itemDividerIndent(), color = colors.divider)
+                        SettingSwitchItem(
+                            icon = Icons.Filled.Tune,
+                            title = stringResource(R.string.fl_custom),
+                            checked = custom,
+                            onCheckedChange = { on ->
+                                setFanChoice(if (on) c.copy(mode = "pwm") else c.copy(mode = c.notchMode))
+                            }
+                        )
+                        if (custom) {
+                            var pwmDrag by remember { mutableStateOf<Float?>(null) }
+                            val pwmShown = pwmDrag?.roundToInt() ?: c.pwm
+                            FanSliderRow(
+                                title = stringResource(R.string.fl_custom_speed),
+                                value = stringResource(R.string.fl_percent, pwmShown),
+                                enabled = fanOn
+                            ) {
+                                Slider(
+                                    value = pwmDrag ?: c.pwm.toFloat(),
+                                    onValueChange = { pwmDrag = (it / 5f).roundToInt() * 5f },
+                                    valueRange = FanLights.PWM_MIN.toFloat()..FanLights.PWM_MAX.toFloat(),
+                                    steps = 15,
+                                    enabled = fanOn,
+                                    onValueChangeFinished = {
+                                        val v = (pwmDrag ?: c.pwm.toFloat()).roundToInt()
+                                            .coerceIn(FanLights.PWM_MIN, FanLights.PWM_MAX)
+                                        pwmDrag = null
+                                        setFanChoice(c.copy(mode = "pwm", pwm = v))
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
                 item { SectionLabel(stringResource(R.string.fl_fan_light)) }
@@ -3797,9 +3921,10 @@ class MainActivity : ComponentActivity() {
                 val blockedNow = readUpdateBlock()
                 runOnUiThread { updatesBlocked = blockedNow }
                 if (active && blockedNow) runCatching { runRootCommand("setprop ctl.stop update_engine", 6) }
-                if (active && FanLights.fanOffWanted(this@MainActivity)) runCatching {
-                    val (frc, fout) = runRootCommand(FanLights.fanOffScript(), 10)
-                    addLog("Fan off again after root: rc=$frc $fout")
+                val fanAfterRoot = FanLights.choice(this@MainActivity)
+                if (active && FanLights.needsControl(fanAfterRoot)) runCatching {
+                    val (frc, fout) = runRootCommand(FanLights.applyScript(fanAfterRoot), 10)
+                    addLog("Fan control again after root (${FanLights.target(fanAfterRoot)}): rc=$frc $fout")
                 }
                 withContext(Dispatchers.Main) {
                     ksuActive = active

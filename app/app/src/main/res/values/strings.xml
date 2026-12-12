@@ -203,4 +203,11 @@
     <string name="fl_random">Random</string>
     <string name="fl_random_mix">Random mix</string>
     <string name="fl_speed">Fan speed</string>
+    <string name="fl_auto">Auto</string>
+    <string name="fl_step">%1$d · ~%2$,d rpm</string>
+    <string name="fl_steps">Speed</string>
+    <string name="fl_custom">Custom speed</string>
+    <string name="fl_custom_speed">Custom</string>
+    <string name="fl_percent">%1$d %%</string>
+    <string name="fl_fallback">Custom speed stopped the fan, now step %1$d</string>
 </resources>

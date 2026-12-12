@@ -168,4 +168,11 @@
     <string name="fl_random">随机</string>
     <string name="fl_random_mix">随机混色</string>
     <string name="fl_speed">风扇转速</string>
+    <string name="fl_auto">自动</string>
+    <string name="fl_step">%1$d 档 · 约 %2$,d 转/分</string>
+    <string name="fl_steps">转速</string>
+    <string name="fl_custom">自定义转速</string>
+    <string name="fl_custom_speed">自定义</string>
+    <string name="fl_percent">%1$d %%</string>
+    <string name="fl_fallback">自定义转速使风扇停转，已改为 %1$d 档</string>
 </resources>
