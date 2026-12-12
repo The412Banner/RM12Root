@@ -1871,6 +1871,26 @@ class MainActivity : ComponentActivity() {
         fanLightsAction("fan ${FanLights.target(c) ?: "auto"}", FanLights.applyScript(c))
     }
 
+    /** Step slider: 0 = Auto (Red Magic), 1-5 = driver steps. Skips a no-change commit. */
+    private fun commitFanNotch(raw: Int) {
+        val n = raw.coerceIn(0, 5)
+        val c = fanChoice
+        if (c.off || c.mode == "pwm") return
+        if (n == 0 && c.mode == "auto") return
+        if (n > 0 && c.mode == "level" && c.level == n) return
+        applyFanChoice(
+            if (n == 0) c.copy(mode = "auto", notchMode = "auto")
+            else c.copy(mode = "level", level = n, notchMode = "level")
+        )
+    }
+
+    private fun commitFanPwm(raw: Int) {
+        val v = raw.coerceIn(FanLights.PWM_MIN, FanLights.PWM_MAX)
+        val c = fanChoice
+        if (c.off || c.mode != "pwm" || c.pwm == v) return
+        applyFanChoice(c.copy(pwm = v))
+    }
+
     private fun fanNotchLabel(n: Int): String =
         if (n == 0) getString(R.string.fl_auto)
         else getString(R.string.fl_step, n, FanLights.levelRpm[n] ?: 0)
@@ -1979,6 +1999,8 @@ class MainActivity : ComponentActivity() {
                         val notchNow = if (c.notchMode == "level") c.level else 0
                         var notchDrag by remember { mutableStateOf<Float?>(null) }
                         val notchShown = notchDrag?.roundToInt() ?: notchNow
+                        val sliderScope = rememberCoroutineScope()
+                        var notchJob by remember { mutableStateOf<Job?>(null) }
                         FanSliderRow(
                             title = stringResource(R.string.fl_steps),
                             value = fanNotchLabel(notchShown),
@@ -1986,19 +2008,27 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Slider(
                                 modifier = Modifier.fillMaxWidth(),
-                                value = notchDrag ?: notchNow.toFloat(),
-                                onValueChange = { notchDrag = it },
+                                // The kit cancels its finish signal when the value passed in changes
+                                // mid-gesture, so pass only the applied value and keep the drag for the label.
+                                value = notchNow.toFloat(),
+                                onValueChange = { v ->
+                                    notchDrag = v
+                                    notchJob?.cancel()
+                                    notchJob = sliderScope.launch {
+                                        delay(700)
+                                        notchDrag = null
+                                        commitFanNotch(v.roundToInt())
+                                    }
+                                },
                                 valueRange = 0f..5f,
                                 steps = 4,
                                 showTickMarks = true,
                                 enabled = fanOn && !custom,
                                 onValueChangeFinished = {
-                                    val n = (notchDrag ?: notchNow.toFloat()).roundToInt().coerceIn(0, 5)
+                                    notchJob?.cancel()
+                                    val n = (notchDrag ?: notchNow.toFloat()).roundToInt()
                                     notchDrag = null
-                                    applyFanChoice(
-                                        if (n == 0) c.copy(mode = "auto", notchMode = "auto")
-                                        else c.copy(mode = "level", level = n, notchMode = "level")
-                                    )
+                                    commitFanNotch(n)
                                 }
                             )
                         }
@@ -2014,6 +2044,7 @@ class MainActivity : ComponentActivity() {
                         if (custom) {
                             var pwmDrag by remember { mutableStateOf<Float?>(null) }
                             val pwmShown = pwmDrag?.roundToInt() ?: c.pwm
+                            var pwmJob by remember { mutableStateOf<Job?>(null) }
                             FanSliderRow(
                                 title = stringResource(R.string.fl_custom_speed),
                                 value = stringResource(R.string.fl_percent, pwmShown),
@@ -2021,16 +2052,25 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 Slider(
                                     modifier = Modifier.fillMaxWidth(),
-                                    value = pwmDrag ?: c.pwm.toFloat(),
-                                    onValueChange = { pwmDrag = (it / 5f).roundToInt() * 5f },
+                                    value = c.pwm.toFloat(),
+                                    onValueChange = { v ->
+                                        val q = (v / 5f).roundToInt() * 5f
+                                        pwmDrag = q
+                                        pwmJob?.cancel()
+                                        pwmJob = sliderScope.launch {
+                                            delay(700)
+                                            pwmDrag = null
+                                            commitFanPwm(q.roundToInt())
+                                        }
+                                    },
                                     valueRange = FanLights.PWM_MIN.toFloat()..FanLights.PWM_MAX.toFloat(),
                                     steps = 15,
                                     enabled = fanOn,
                                     onValueChangeFinished = {
+                                        pwmJob?.cancel()
                                         val v = (pwmDrag ?: c.pwm.toFloat()).roundToInt()
-                                            .coerceIn(FanLights.PWM_MIN, FanLights.PWM_MAX)
                                         pwmDrag = null
-                                        applyFanChoice(c.copy(mode = "pwm", pwm = v))
+                                        commitFanPwm(v)
                                     }
                                 )
                             }
