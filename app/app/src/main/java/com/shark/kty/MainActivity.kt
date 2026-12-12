@@ -1857,6 +1857,12 @@ class MainActivity : ComponentActivity() {
             addLog("Fan & lights: $label skipped (setting not found)")
             return
         }
+        if (script.length > 3500) {
+            // The adb door drops commands over 4096 bytes (with its wrapper) and never answers.
+            addLog("Fan & lights: $label skipped (command too long: ${script.length})")
+            fanError = getString(R.string.fl_need_root)
+            return
+        }
         lifecycleScope.launch {
             val (rc, out) = withContext(Dispatchers.IO) { runRootCommand(script, 15) }
             addLog("Fan & lights: $label rc=$rc ${out.take(80)}")
@@ -1868,7 +1874,7 @@ class MainActivity : ComponentActivity() {
     private fun applyFanChoice(c: FanLights.FanChoice) {
         fanChoice = c
         FanLights.saveChoice(this, c)
-        fanLightsAction("fan ${FanLights.target(c) ?: "auto"}", FanLights.applyScript(c))
+        fanLightsAction("fan ${FanLights.target(c) ?: "auto"}", FanLights.applyScript(this, c))
     }
 
     /** Step slider: 0 = Auto (Red Magic), 1-5 = driver steps. Skips a no-change commit. */
@@ -3965,7 +3971,7 @@ class MainActivity : ComponentActivity() {
                 if (active && blockedNow) runCatching { runRootCommand("setprop ctl.stop update_engine", 6) }
                 val fanAfterRoot = FanLights.choice(this@MainActivity)
                 if (active && FanLights.needsControl(fanAfterRoot)) runCatching {
-                    val (frc, fout) = runRootCommand(FanLights.applyScript(fanAfterRoot), 10)
+                    val (frc, fout) = runRootCommand(FanLights.applyScript(this@MainActivity, fanAfterRoot), 10)
                     addLog("Fan control again after root (${FanLights.target(fanAfterRoot)}): rc=$frc $fout")
                 }
                 withContext(Dispatchers.Main) {

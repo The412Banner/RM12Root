@@ -326,10 +326,19 @@ object FanLights {
         rm -f ${D}D/fan_state ${D}D/fan_ctl.pid
     """.trimIndent() + "\n"
 
+    /**
+     * The app's adb door takes at most 4096 bytes per command (AdbProtocol.A_MAXDATA), so the
+     * loop script is written to the app's files dir and only copied by the root command.
+     */
+    private fun stageLoopScript(ctx: Context): String {
+        val f = java.io.File(ctx.filesDir, "fan_ctl.sh")
+        if (!f.exists() || f.readText() != loopScript) f.writeText(loopScript)
+        return f.absolutePath
+    }
+
     /** Hands the fan to the loop with the given target, starting the loop if needed. */
-    private fun startScript(target: String): String {
-        val b64 = Base64.encodeToString(loopScript.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-        return "rm -f $OLD_FLAG; mkdir -p $DIR && echo '$b64' | base64 -d > $SCRIPT && chmod 755 $SCRIPT && " +
+    private fun startScript(src: String, target: String): String {
+        return "rm -f $OLD_FLAG; mkdir -p $DIR && cp '$src' $SCRIPT && chmod 755 $SCRIPT && " +
             "echo '$target' > $TARGET && " +
             "[ \"$(settings get global game_fan_off_on)\" = 1 ] || settings put global game_fan_off_on 1; " +
             "if [ -f $PID ] && grep -q fan_ctl /proc/$(cat $PID)/cmdline 2>/dev/null; then echo running; " +
@@ -346,5 +355,6 @@ object FanLights {
             "if [ -f $PID ] && grep -q fan_ctl /proc/$(cat $PID)/cmdline 2>/dev/null; then echo stopping; " +
             "else echo 1 > $FAN/fan_enable; rm -f $STATE; echo ok; fi"
 
-    fun applyScript(c: FanChoice): String = target(c)?.let { startScript(it) } ?: stopScript()
+    fun applyScript(ctx: Context, c: FanChoice): String =
+        target(c)?.let { startScript(stageLoopScript(ctx), it) } ?: stopScript()
 }
