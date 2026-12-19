@@ -321,8 +321,15 @@ object FanLights {
           echo "${D}t ${D}hot ${D}FB" > ${D}D/fan_state
           sleep 2
         done
-        en 1
-        lvl 4
+        W=${D}(dumpsys activity service cn.nubia.fan/.FanService 2>/dev/null | grep -o 'mLastFanEnable:[a-z]*' | head -n 1)
+        if [ "${D}W" = "mLastFanEnable:false" ]; then
+          echo 0 > ${D}F/fan_enable
+          settings put global game_fan_off_on 0
+        else
+          en 1
+          lvl 4
+          [ "${D}(settings get global game_fan_off_on)" = 1 ] || settings put global game_fan_off_on 1
+        fi
         rm -f ${D}D/fan_state ${D}D/fan_ctl.pid
     """.trimIndent() + "\n"
 
@@ -349,11 +356,17 @@ object FanLights {
             "if [ -f $PID ]; then echo started; else echo start-failed; fi; fi"
     }
 
-    /** Gives the fan back to Red Magic; the loop restores level 4 and exits. */
+    /**
+     * Gives the fan back to Red Magic. The fan and Red Magic's fan switch (global game_fan_off_on,
+     * which also shows the status bar fan icon) are set to what Red Magic's fan app last chose
+     * (mLastFanEnable in its dump), so an icon turned on for the fan light goes away again.
+     */
     private fun stopScript(): String =
         "rm -f $OLD_FLAG $TARGET; " +
             "if [ -f $PID ] && grep -q fan_ctl /proc/$(cat $PID)/cmdline 2>/dev/null; then echo stopping; " +
-            "else echo 1 > $FAN/fan_enable; rm -f $STATE; echo ok; fi"
+            "else W=$(dumpsys activity service cn.nubia.fan/.FanService 2>/dev/null | grep -o 'mLastFanEnable:[a-z]*' | head -n 1); " +
+            "if [ \"${'$'}W\" = mLastFanEnable:false ]; then echo 0 > $FAN/fan_enable; settings put global game_fan_off_on 0; " +
+            "else echo 1 > $FAN/fan_enable; fi; rm -f $STATE; echo ok; fi"
 
     fun applyScript(ctx: Context, c: FanChoice): String =
         target(c)?.let { startScript(stageLoopScript(ctx), it) } ?: stopScript()

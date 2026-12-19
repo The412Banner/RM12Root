@@ -3575,7 +3575,8 @@ class MainActivity : ComponentActivity() {
                 DialogBody(
                     "Android only lets you switch this on yourself. On the next screen:\n\n" +
                         "1. Tap \"RM12 Root helper\"\n2. Switch it on\n3. Tap Allow\n\n" +
-                        "The app then comes back by itself and does the rest: Wireless debugging, pairing, KernelSU and the root. Keep Wi-Fi on and do not touch the screen while it works."
+                        "The app then comes back by itself and does the rest: Wireless debugging, pairing, KernelSU and the root. Keep Wi-Fi on and do not touch the screen while it works.\n\n" +
+                        "Greyed out (\"Controlled by Restricted Setting\")? Tap it once and OK, then Settings > Apps > RM12 Root > \u22EE > Allow restricted settings, and tap One-click root again."
                 )
             }
         }

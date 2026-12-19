@@ -41,6 +41,7 @@ Only this exact phone and system version. Anything else will not work.
 1. Turn on Developer options (Settings > About phone > tap Build number seven times).
 2. Install the APK from [Releases](https://github.com/The412Banner/RM12Root/releases) and open it.
 3. Tap **One-click root**. The first time, the app asks you to switch on its helper once. After that the helper turns on Wireless debugging, pairs, installs the bundled KernelSU and roots the phone. It takes about half a minute.
+   - If the helper is greyed out ("Controlled by Restricted Setting"), Android is blocking it because the app was downloaded. Tap it once and OK, then go to Settings > Apps > RM12 Root, tap the three dots (top right) > **Allow restricted settings**, confirm, and tap One-click root again.
 4. When asked, say yes to **keeping the door open** if you want the phone rooted again after every restart without doing anything. It is safe to say yes: the door only lets in this app (see "Is the door safe?" below). With the door open you do not need Wireless debugging any more: you can switch it off, and every future root after a restart goes through the door.
 
 ## What this fork adds
@@ -64,6 +65,8 @@ Open it from the main screen. It needs the phone to be rooted.
 - **Fan light** and **Battery light**: on or off, effect and colour each. These use REDMAGIC's own light settings, so they stay in step with the Light Strip settings page.
 
 Your fan choice is set again by itself after each restart, once the app has rooted the phone. Choose Auto to give the fan back to REDMAGIC.
+
+While the app keeps the fan light on with the fan off, REDMAGIC shows its fan icon in the status bar (the light only works while REDMAGIC's own fan switch is on, and the icon follows that switch). Choosing Auto puts the switch, and the icon, back the way REDMAGIC wants it.
 
 **Wireless debugging is only needed once.** The first setup uses it to get in. After the door is open, the app reaches the phone through the door alone, so you can switch Wireless debugging off and it will still root after every restart, even with Wi-Fi off. You only need Wireless debugging again if you close the door and want to set it up again after a restart.
 
